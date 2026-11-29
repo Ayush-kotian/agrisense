@@ -1,0 +1,69 @@
+# Dependency directories
+node_modules/
+*/node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Production build outputs
+dist/
+client/dist/
+build/
+*.tsbuildinfo
+
+# Python artifacts
+__pycache__/
+*/__pycache__/
+*/*/__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Environment and sensitive keys
+.env
+*.env
+!.env.example
+*.local
+
+# Server temporary runtime uploads (keep folder structure via .gitkeep)
+server/uploads/*
+!server/uploads/.gitkeep
+!server/uploads/diseases/
+server/uploads/diseases/*
+!server/uploads/diseases/.gitkeep
+
+# IDE and OS files
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Testing & coverage
+coverage/
+.nyc_output/
+.pytest_cache/
