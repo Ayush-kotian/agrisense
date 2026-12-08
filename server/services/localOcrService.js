@@ -18,6 +18,9 @@ const OCR_SCRIPT_PATH = path.join(__dirname, 'windowsOcr.ps1');
  * @returns {Promise<string>} Extracted plain text organized row-by-row
  */
 export const runLocalOcr = async (filePath, mode = 'image') => {
+  if (process.platform !== 'win32') {
+    return '';
+  }
   const absPath = path.resolve(filePath);
 
   try {

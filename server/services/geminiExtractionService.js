@@ -70,18 +70,35 @@ export const extractSoilReportData = async (filePath, mimeType) => {
 
   // 1. Try Gemini Multimodal AI when an API key is provided
   if (apiKey && apiKey !== 'your_gemini_api_key_here') {
-    const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+    const modelsToTry = [
+      process.env.GEMINI_VISION_MODEL,
+      'gemini-3.5-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-flash-latest',
+      'gemini-2.5-pro',
+      'gemini-2.5-flash'
+    ].filter(Boolean);
 
     for (const modelName of modelsToTry) {
       try {
         const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({ model: modelName });
+        const model = genAI.getGenerativeModel({
+          model: modelName,
+          generationConfig: { responseMimeType: 'application/json' }
+        });
 
         const fileBuffer = fs.readFileSync(filePath);
+        const normalizedMime =
+          mimeType === 'application/pdf'
+            ? 'application/pdf'
+            : mimeType === 'image/jpg'
+              ? 'image/jpeg'
+              : (mimeType || 'image/png');
+
         const imagePart = {
           inlineData: {
             data: fileBuffer.toString('base64'),
-            mimeType: mimeType === 'application/pdf' ? 'application/pdf' : (mimeType || 'image/png')
+            mimeType: normalizedMime
           }
         };
 
@@ -91,7 +108,7 @@ Analyze the provided document and determine if it is a genuine agricultural soil
 
 STEP 1: Document Classification
 Check if this document is genuinely a soil testing laboratory report with chemical soil parameters.
-If the document is NOT a soil report (e.g. it is a resume, bill, invoice, essay, random photo, nature picture, certificate, blank page, medical report, or unrelated document), you MUST return:
+If the document is NOT a soil report (e.g. it is a resume, retail bill/invoice, essay, random photo, nature picture, leaf photo, blank page, medical report, or unrelated document), you MUST return:
 {
   "isValidSoilReport": false,
   "reason": "The uploaded document is not a soil laboratory report or does not contain soil test data."
@@ -114,6 +131,7 @@ CRITICAL RULES:
   * boron: Boron (B) (ppm or mg/kg)
   * calcium: Calcium (Ca) (mg/kg or ppm)
   * magnesium: Magnesium (Mg) (mg/kg or ppm)
+- Also if ambient temperature (°C), humidity (%), or rainfall (mm) are explicitly printed in the report, extract them inside "reportWeather" (otherwise leave null).
 
 Return valid JSON in this exact structure:
 {
@@ -124,6 +142,11 @@ Return valid JSON in this exact structure:
     "potassium": { "value": 180, "unit": "kg/ha" },
     "ph": { "value": 6.8, "unit": "pH" },
     "organicCarbon": { "value": null, "unit": "%" }
+  },
+  "reportWeather": {
+    "temperature": null,
+    "humidity": null,
+    "rainfall": null
   }
 }
 `;
@@ -154,10 +177,23 @@ Return valid JSON in this exact structure:
             };
           }
 
+          const rw = parsed.reportWeather || {};
+          const reportWeather = {};
+          if (rw.temperature !== null && rw.temperature !== undefined && !isNaN(Number(rw.temperature))) {
+            reportWeather.temperature = Number(rw.temperature);
+          }
+          if (rw.humidity !== null && rw.humidity !== undefined && !isNaN(Number(rw.humidity))) {
+            reportWeather.humidity = Number(rw.humidity);
+          }
+          if (rw.rainfall !== null && rw.rainfall !== undefined && !isNaN(Number(rw.rainfall))) {
+            reportWeather.rainfall = Number(rw.rainfall);
+          }
+
           return {
             isValid: true,
             source: `Gemini Multimodal Document AI (${modelName})`,
-            data: sanitized
+            data: sanitized,
+            reportWeather
           };
         }
       } catch (err) {
@@ -237,9 +273,18 @@ export const generateGeminiCropExplanation = async (payload) => {
   const isKannada = lang === 'kn';
 
   if (apiKey && apiKey !== 'your_gemini_api_key_here') {
-    try {
-      const genAI = new GoogleGenerativeAI(apiKey);
-      const model = genAI.getGenerativeModel({ model: 'gemini-1.5-flash' });
+    const modelsToTry = [
+      process.env.GEMINI_VISION_MODEL,
+      'gemini-3.5-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-flash-latest',
+      'gemini-2.5-pro'
+    ].filter(Boolean);
+
+    for (const modelName of modelsToTry) {
+      try {
+        const genAI = new GoogleGenerativeAI(apiKey);
+        const model = genAI.getGenerativeModel({ model: modelName });
 
       const prompt = isKannada ? `
 ನೀವು ಕೃಷಿಸೈನ್ಸ್ AI ಸಹಾಯಕ. ${district}, ${state} ನ ರೈತರಿಗೆ ಬೆಳೆ ಶಿಫಾರಸನ್ನು ಸರಳ ಕನ್ನಡದಲ್ಲಿ ವಿವರಿಸಿ.
@@ -268,8 +313,9 @@ Task: Write a concise 3-bullet point agronomic summary explaining why these top 
       const result = await model.generateContent(prompt);
       const text = result.response.text();
       return text.trim();
-    } catch (err) {
-      console.warn(`[Gemini Explanation API Warning] ${err.message}`);
+      } catch (err) {
+        console.warn(`[Gemini Explanation API Warning] ${modelName}: ${err.message}`);
+      }
     }
   }
 
