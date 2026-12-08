@@ -11,7 +11,19 @@ import { uploadSoilReport } from '../middleware/uploadMiddleware.js';
 
 const router = express.Router();
 
-router.post('/upload', protect, uploadSoilReport.single('soilReport'), uploadAndProcessSoilReport);
+const handleSoilUpload = (req, res, next) => {
+  uploadSoilReport.single('soilReport')(req, res, (err) => {
+    if (err) {
+      return res.status(400).json({
+        success: false,
+        message: err.message || 'Invalid soil report upload.'
+      });
+    }
+    next();
+  });
+};
+
+router.post('/upload', protect, handleSoilUpload, uploadAndProcessSoilReport);
 router.get('/latest', protect, getLatestSoilReport);
 router.get('/:id', protect, getSoilReport);
 router.put('/:id', protect, updateSoilParameters);

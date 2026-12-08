@@ -6,7 +6,7 @@ const parameterSchema = new mongoose.Schema({
   normalizedValue: { type: Number, default: null },
   normalizedUnit: { type: String, default: '' },
   confidence: { type: Number, default: 0.85 },
-  status: { type: String, enum: ['extracted', 'verify', 'missing', 'edited'], default: 'extracted' },
+  status: { type: String, enum: ['extracted', 'verify', 'missing', 'edited', 'estimated'], default: 'extracted' },
   isManuallyEdited: { type: Boolean, default: false }
 }, { _id: false });
 
@@ -26,6 +26,13 @@ const soilReportSchema = new mongoose.Schema({
     default: 'uploaded'
   },
   extractionMethod: { type: String, default: 'Gemini Multimodal Document AI' },
+  district: { type: String, default: 'Chikkaballapura' },
+  state: { type: String, default: 'Karnataka' },
+  reportWeather: {
+    temperature: { type: Number, default: null },
+    humidity: { type: Number, default: null },
+    rainfall: { type: Number, default: null }
+  },
   parameters: {
     nitrogen: { type: parameterSchema, default: () => ({}) },
     phosphorus: { type: parameterSchema, default: () => ({}) },

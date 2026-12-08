@@ -98,7 +98,7 @@ export const LandingPage = () => {
                   'Gemini Multimodal Document AI for automated lab report extraction',
                   'Trained Random Forest Classifier with high evaluation accuracy',
                   'SHAP (SHapley Additive exPlanations) for transparent model insights',
-                  'Software-only irrigation demand calculator based on weather forecasts'
+                  'Real-time APMC mandi prices and crop profitability projections'
                 ].map((item, idx) => (
                   <li key={idx} className="flex items-start gap-3 text-sm text-slate-300">
                     <CheckCircle2 className="w-5 h-5 text-farm-400 shrink-0 mt-0.5" />

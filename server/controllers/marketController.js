@@ -8,6 +8,9 @@ export const getMarketPrices = async (req, res) => {
     const districtInput = req.query.district || 'Chikkaballapura';
 
     const norm = normalizeLocation(districtInput, 'Karnataka');
+    if (!norm.success) {
+      return res.status(400).json({ success: false, message: norm.error });
+    }
     let cropsList = [];
 
     if (cropsParam && cropsParam.trim().length > 0) {
@@ -30,6 +33,9 @@ export const getMarketTrends = async (req, res) => {
   try {
     const districtInput = req.query.district || 'Chikkaballapura';
     const norm = normalizeLocation(districtInput, 'Karnataka');
+    if (!norm.success) {
+      return res.status(400).json({ success: false, message: norm.error });
+    }
 
     let crop = req.query.crop;
     if (!crop || crop === 'undefined') {

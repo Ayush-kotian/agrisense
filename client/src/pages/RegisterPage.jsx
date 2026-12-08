@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { Navbar } from '../components/layout/Navbar.jsx';
+import { KARNATAKA_DISTRICTS_LIST, DISTRICT_DISPLAY_LABELS } from '../utils/regionalSoilValidation.js';
 import { Sprout, User, Mail, Lock, MapPin, ArrowRight, AlertCircle, Loader2 } from 'lucide-react';
 
 export const RegisterPage = () => {
@@ -9,8 +10,8 @@ export const RegisterPage = () => {
     name: '',
     email: '',
     password: '',
-    state: 'Maharashtra',
-    district: 'Pune'
+    state: 'Karnataka',
+    district: 'Chikkaballapura'
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -106,11 +107,9 @@ export const RegisterPage = () => {
                 <input
                   type="text"
                   name="state"
-                  required
+                  readOnly
                   value={formData.state}
-                  onChange={handleChange}
-                  placeholder="Maharashtra"
-                  className="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-farm-500 focus:border-transparent text-sm"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-100 text-slate-700 font-semibold text-sm cursor-not-allowed"
                 />
               </div>
               <div>
@@ -118,16 +117,20 @@ export const RegisterPage = () => {
                   District / Location
                 </label>
                 <div className="relative">
-                  <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                  <input
-                    type="text"
+                  <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <select
                     name="district"
                     required
                     value={formData.district}
                     onChange={handleChange}
-                    placeholder="Pune"
-                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:outline-hidden focus:ring-2 focus:ring-farm-500 focus:border-transparent text-sm"
-                  />
+                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 bg-white focus:outline-hidden focus:ring-2 focus:ring-farm-500 focus:border-transparent text-sm font-medium text-slate-900 cursor-pointer"
+                  >
+                    {KARNATAKA_DISTRICTS_LIST.map((d) => (
+                      <option key={d} value={d}>
+                        {DISTRICT_DISPLAY_LABELS[d] || d}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
             </div>

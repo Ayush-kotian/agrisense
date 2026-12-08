@@ -14,9 +14,10 @@ export const getWeather = async (req, res) => {
       }
     }
 
-    const weatherData = await fetchWeatherData(district || 'Pune', state || 'Maharashtra');
+    const weatherData = await fetchWeatherData(district || 'Chikkaballapura', state || 'Karnataka');
     res.json(weatherData);
   } catch (error) {
-    res.status(500).json({ message: error.message });
+    const status = error.message && error.message.includes('not supported') ? 400 : 503;
+    res.status(status).json({ success: false, message: error.message });
   }
 };

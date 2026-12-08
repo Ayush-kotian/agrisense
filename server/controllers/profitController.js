@@ -16,6 +16,9 @@ export const calculateProfitability = async (req, res) => {
     }
 
     const norm = normalizeLocation(district || 'Chikkaballapura', state || 'Karnataka');
+    if (!norm.success) {
+      return res.status(400).json({ success: false, message: norm.error });
+    }
 
     // If no custom crops passed, load the district's real regional crops
     let inputCrops = crops;

@@ -17,12 +17,13 @@ export const detectDisease = async (req, res) => {
     }
 
     uploadedFilePath = req.file.path;
-    const { cropHint } = req.body;
+    const cropSpecies = req.body.crop_species || req.body.cropHint || '';
 
     const analysis = await detectPlantDisease({
       filePath: uploadedFilePath,
       mimeType: req.file.mimetype,
-      cropHint: cropHint || ''
+      cropHint: cropSpecies,
+      cropSpecies
     });
 
     // Handle non-plant image rejection
@@ -36,17 +37,30 @@ export const detectDisease = async (req, res) => {
       });
     }
 
-    // Save diagnosis to user history in MongoDB if user is authenticated
+    // Handle missing GEMINI_API_KEY or upstream Gemini Vision failure cleanly without faking results
+    if (analysis.configurationError) {
+      if (fs.existsSync(uploadedFilePath)) {
+        try { fs.unlinkSync(uploadedFilePath); } catch (e) {}
+      }
+      return res.status(503).json({
+        success: false,
+        message: analysis.error
+      });
+    }
+
+    // Save diagnosis to MongoDB if connected
     const relativeImageUrl = `/uploads/diseases/${req.file.filename}`;
 
     const diagnosisRecord = new DiseaseDiagnosis({
       userId: req.user?._id || null,
       crop: analysis.crop,
       diseaseName: analysis.diseaseName,
+      title: analysis.title,
       pathogen: analysis.pathogen,
       isHealthy: analysis.isHealthy,
-      confidence: analysis.confidence,
       severity: analysis.severity,
+      severityLabel: analysis.severityLabel,
+      damagedPercent: analysis.damagedPercent,
       metrics: analysis.metrics,
       symptoms: analysis.symptoms,
       causes: analysis.causes,
@@ -60,7 +74,18 @@ export const detectDisease = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      diagnosis: diagnosisRecord
+      diagnosis: {
+        ...diagnosisRecord.toObject(),
+        plant_species: analysis.plant_species,
+        disease_name: analysis.disease_name,
+        title: analysis.title,
+        causal_pathogen: analysis.causal_pathogen,
+        observable_symptoms: analysis.observable_symptoms,
+        favorable_conditions: analysis.favorable_conditions,
+        treatment_protocol: analysis.treatment_protocol,
+        severity_label: analysis.severityLabel,
+        damaged_percent: analysis.damagedPercent
+      }
     });
 
   } catch (error) {

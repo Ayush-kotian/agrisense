@@ -10,7 +10,7 @@ import { getDistricts } from '../services/locationService.js';
 import { updateProfile } from '../services/authService.js';
 import { recommendCrops } from '../services/cropService.js';
 import {
-  FileText, Sprout, CloudSun, TrendingUp, DollarSign, Droplets,
+  FileText, Sprout, CloudSun, TrendingUp, DollarSign,
   History, ArrowRight, Upload, Sparkles, MapPin, CheckCircle2, Clock,
   Palette, Edit3, ShieldAlert, X, Bug
 } from 'lucide-react';
@@ -185,7 +185,7 @@ export const DashboardPage = () => {
                 >
                   {districtsList.map(d => (
                     <option key={d.district} value={d.district}>
-                      {translateDistrict(d.district)}, {lang === 'kn' ? 'ಕರ್ನಾಟಕ' : d.state}
+                      {lang === 'kn' ? translateDistrict(d.district) : (d.displayName || d.district)}, {lang === 'kn' ? 'ಕರ್ನಾಟಕ' : d.state}
                     </option>
                   ))}
                 </select>
@@ -214,14 +214,13 @@ export const DashboardPage = () => {
         {/* Quick Actions Bar */}
         <div>
           <h2 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3">{t('quick_actions')}</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
               { name: t('quick_soil'), path: '/soil', icon: FileText, color: 'text-emerald-600 bg-emerald-50 border-emerald-100' },
               { name: t('quick_crop'), path: `/crop?N=${nValue}&P=${pValue}&K=${kValue}&ph=${phValue}`, icon: Sprout, color: 'text-farm-600 bg-farm-50 border-farm-100' },
               { name: t('nav_disease'), path: '/pest-detection', icon: Bug, color: 'text-amber-600 bg-amber-50 border-amber-100' },
               { name: t('quick_market'), path: '/market', icon: TrendingUp, color: 'text-blue-600 bg-blue-50 border-blue-100' },
               { name: t('quick_profit'), path: '/profit', icon: DollarSign, color: 'text-purple-600 bg-purple-50 border-purple-100' },
-              { name: t('quick_irrigation'), path: '/irrigation', icon: Droplets, color: 'text-cyan-600 bg-cyan-50 border-cyan-100' },
               { name: t('quick_history'), path: '/history', icon: History, color: 'text-slate-600 bg-slate-50 border-slate-100' }
             ].map((action, i) => {
               const Icon = action.icon;
@@ -382,9 +381,9 @@ export const DashboardPage = () => {
                     <span className="text-xs font-bold text-slate-500">{weather.condition}</span>
                   </div>
                   
-                  {weather.isMock && (
-                    <span className="inline-block px-2 py-0.5 rounded-xs bg-amber-100 text-amber-800 text-[10px] font-bold mb-3">
-                      {weather.dataSourceLabel}
+                  {weather.source && (
+                    <span className="inline-block px-2 py-0.5 rounded-xs bg-emerald-100 text-emerald-800 text-[10px] font-bold mb-3">
+                      {weather.source}
                     </span>
                   )}
 

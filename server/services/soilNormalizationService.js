@@ -43,8 +43,11 @@ export const normalizeSoilParameters = (rawParameters) => {
     // Normalization logic based on nutrient type
     if (['nitrogen', 'phosphorus', 'potassium'].includes(paramKey)) {
       normUnit = 'kg/ha';
-      if (unit === 'kg/ha' || unit === 'kg/hectare' || unit === 'kg/h') {
+      if (unit === 'kg/ha' || unit === 'kg/hectare' || unit === 'kg/h' || unit === 'kg/na') {
         normVal = val;
+      } else if (unit === 'kg/acre' || unit === 'kg/ac') {
+        // 1 hectare = 2.471 acres
+        normVal = Math.round(val * 2.471 * 100) / 100;
       } else if (unit === 'ppm' || unit === 'mg/kg') {
         // 1 ppm in topsoil (~2,200,000 kg soil/ha) = 2.24 kg/ha approx
         normVal = Math.round(val * 2.24 * 100) / 100;
@@ -77,6 +80,15 @@ export const normalizeSoilParameters = (rawParameters) => {
     } else if (['sulphur', 'zinc', 'iron', 'boron', 'manganese', 'copper'].includes(paramKey)) {
       normUnit = 'ppm';
       if (unit === 'ppm' || unit === 'mg/kg') {
+        normVal = val;
+      } else {
+        normVal = val;
+        normUnit = unit;
+        status = 'verify';
+      }
+    } else if (['calcium', 'magnesium'].includes(paramKey)) {
+      normUnit = 'mg/kg';
+      if (unit === 'mg/kg' || unit === 'ppm') {
         normVal = val;
       } else {
         normVal = val;

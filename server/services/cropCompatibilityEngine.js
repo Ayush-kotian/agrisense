@@ -130,6 +130,16 @@ const CROP_AGRONOMIC_PROFILES = {
     minHumidity: 40, maxHumidity: 85, optHumidity: 60,
     minRainfall: 60, maxRainfall: 140, optRainfall: 80,
     waterRequirement: 'Moderate (Deep Black Soil Cotton)'
+  },
+  sugarcane: {
+    minN: 80, maxN: 260, optN: 150,
+    minP: 30, maxP: 80, optP: 50,
+    minK: 40, maxK: 140, optK: 80,
+    minPh: 6.0, maxPh: 8.2, optPh: 7.0,
+    minTemp: 20, maxTemp: 38, optTemp: 27,
+    minHumidity: 50, maxHumidity: 90, optHumidity: 72,
+    minRainfall: 50, maxRainfall: 200, optRainfall: 110,
+    waterRequirement: 'High (KRS Canal / Subsurface Drip Irrigation)'
   }
 };
 

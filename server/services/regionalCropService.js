@@ -1,8 +1,10 @@
 /**
  * Regional Agricultural & Horticultural Knowledge Base Service
- * Stage 1: District-Level Crop Candidate Generation
+ * Strictly covers the 9 supported Karnataka districts, with Sugarcane added for Mandya.
  * Based on Government of Karnataka Department of Agriculture & Department of Horticulture Official Datasets.
  */
+
+import { normalizeLocation } from './locationService.js';
 
 export const DISTRICT_REGIONAL_AGRICULTURE = {
   'Chikkaballapura': {
@@ -39,73 +41,29 @@ export const DISTRICT_REGIONAL_AGRICULTURE = {
       { crop: 'watermelon', category: 'Horticulture (Fruits)', areaShare: '1%', suitability: 'Medium', description: 'Grown on riverbanks and coastal sand beds in dry season' }
     ]
   },
-  'Kolar': {
-    zone: 'Zone 5 - Eastern Dry Zone',
-    soilGroup: 'Red Loamy & Sandy Loam',
-    avgAnnualRainfallMm: 730,
-    irrigationType: 'Borewell & Tank Fed',
+  'Dakshina Kannada': {
+    zone: 'Zone 10 - Coastal Zone',
+    soilGroup: 'Laterite & Coastal Alluvial',
+    avgAnnualRainfallMm: 3900,
+    irrigationType: 'High Rainfall & River Basins',
     primaryCrops: [
-      { crop: 'ragi', category: 'Cereals/Millets', areaShare: '35%', suitability: 'High', description: 'Staple millet suited to dry red soils' },
-      { crop: 'maize', category: 'Cereals', areaShare: '22%', suitability: 'High', description: 'High yield grain cereal' },
-      { crop: 'groundnut', category: 'Oilseeds', areaShare: '15%', suitability: 'High', description: 'Dryland oilseed' },
-      { crop: 'mango', category: 'Horticulture (Fruits)', areaShare: '10%', suitability: 'High', description: 'Kolar is famous for Srinivasapura mango belt' },
-      { crop: 'tomato', category: 'Horticulture (Vegetables)', areaShare: '8%', suitability: 'High', description: 'Asia’s second largest tomato APMC market' },
-      { crop: 'pigeonpeas', category: 'Pulses', areaShare: '6%', suitability: 'High', description: 'Essential pulse crop' },
-      { crop: 'watermelon', category: 'Horticulture', areaShare: '4%', suitability: 'Medium', description: 'Commercial melon farming' }
+      { crop: 'arecanut', category: 'Plantation Crops', areaShare: '36%', suitability: 'High', description: 'Dominant commercial cash plantation crop across Mangaluru and Puttur' },
+      { crop: 'coconut', category: 'Plantation Crops', areaShare: '32%', suitability: 'High', description: 'Coastal perennial plantation crop' },
+      { crop: 'rice', category: 'Cereals', areaShare: '18%', suitability: 'High', description: 'Paddy in coastal flood plains' },
+      { crop: 'cashew', category: 'Plantation Crops', areaShare: '8%', suitability: 'High', description: 'Hill slope cashew plantation' },
+      { crop: 'banana', category: 'Horticulture (Fruits)', areaShare: '4%', suitability: 'High', description: 'Tropical coastal fruit' }
     ]
   },
-  'Mandya': {
-    zone: 'Zone 6 - Southern Dry Zone',
-    soilGroup: 'Red Sandy Loam & Alluvial',
-    avgAnnualRainfallMm: 700,
-    irrigationType: 'KRS Canal Irrigated & Borewell',
+  'Kodagu': {
+    zone: 'Zone 9 - Hill Zone (Malnad)',
+    soilGroup: 'Deep Forest Loamy Soil',
+    avgAnnualRainfallMm: 2700,
+    irrigationType: 'High Rainfall & Hill Springs',
     primaryCrops: [
-      { crop: 'rice', category: 'Cereals', areaShare: '38%', suitability: 'High', description: 'Canal irrigated paddy belt of Visvesvaraya Canal' },
-      { crop: 'ragi', category: 'Cereals/Millets', areaShare: '28%', suitability: 'High', description: 'Primary staple millet crop' },
-      { crop: 'maize', category: 'Cereals', areaShare: '15%', suitability: 'High', description: 'Important commercial grain crop' },
-      { crop: 'coconut', category: 'Plantation', areaShare: '10%', suitability: 'High', description: 'Plentiful along canal systems' },
-      { crop: 'pigeonpeas', category: 'Pulses', areaShare: '5%', suitability: 'Medium', description: 'Pulse crop' }
-    ]
-  },
-  'Mysuru': {
-    zone: 'Zone 6 - Southern Dry Zone',
-    soilGroup: 'Red Sandy & Red Loamy Soil',
-    avgAnnualRainfallMm: 780,
-    irrigationType: 'Kabini & KRS Canal Irrigated',
-    primaryCrops: [
-      { crop: 'ragi', category: 'Cereals/Millets', areaShare: '30%', suitability: 'High', description: 'Dominant staple cereal of Mysuru region' },
-      { crop: 'rice', category: 'Cereals', areaShare: '26%', suitability: 'High', description: 'Canal irrigated paddy in HD Kote and T Narsipura' },
-      { crop: 'cotton', category: 'Fiber Crops', areaShare: '16%', suitability: 'High', description: 'Major cash crop in rainfed tracts' },
-      { crop: 'maize', category: 'Cereals', areaShare: '14%', suitability: 'High', description: 'High commercial demand grain' },
-      { crop: 'tobacco', category: 'Cash Crops', areaShare: '8%', suitability: 'High', description: 'Commercial flue-cured Virginia tobacco belt' },
-      { crop: 'banana', category: 'Horticulture (Fruits)', areaShare: '6%', suitability: 'High', description: 'Nanjangud banana and plantain varieties' }
-    ]
-  },
-  'Hassan': {
-    zone: 'Zone 7 - Southern Transition Zone / Malnad',
-    soilGroup: 'Red Clay Loam & Lateritic Red Soil',
-    avgAnnualRainfallMm: 1040,
-    irrigationType: 'Hemavathi Canal & Rainfed',
-    primaryCrops: [
-      { crop: 'maize', category: 'Cereals', areaShare: '32%', suitability: 'High', description: 'Major commercial grain production' },
-      { crop: 'ragi', category: 'Cereals/Millets', areaShare: '24%', suitability: 'High', description: 'Staple food crop in eastern talukas' },
-      { crop: 'rice', category: 'Cereals', areaShare: '18%', suitability: 'High', description: 'Canal and river basin paddy' },
-      { crop: 'potato', category: 'Horticulture (Vegetables)', areaShare: '12%', suitability: 'High', description: 'Hassan is famous for rainfed Kharif potato' },
-      { crop: 'coconut', category: 'Plantation Crops', areaShare: '8%', suitability: 'High', description: 'Arasikere coconut belt' },
-      { crop: 'coffee', category: 'Plantation Crops', areaShare: '6%', suitability: 'High', description: 'Sakleshpur highland coffee estates' }
-    ]
-  },
-  'Tumakuru': {
-    zone: 'Zone 4 - Central Dry Zone',
-    soilGroup: 'Red Sandy & Shallow Black Soil',
-    avgAnnualRainfallMm: 680,
-    irrigationType: 'Borewell & Rainfed',
-    primaryCrops: [
-      { crop: 'ragi', category: 'Cereals/Millets', areaShare: '36%', suitability: 'High', description: 'Staple dryland cereal millet' },
-      { crop: 'groundnut', category: 'Oilseeds', areaShare: '22%', suitability: 'High', description: 'Major dryland oilseed tract' },
-      { crop: 'coconut', category: 'Plantation Crops', areaShare: '18%', suitability: 'High', description: 'Tiptur coconut hub of South India' },
-      { crop: 'maize', category: 'Cereals', areaShare: '12%', suitability: 'High', description: 'Grain cereal under borewell' },
-      { crop: 'pigeonpeas', category: 'Pulses', areaShare: '8%', suitability: 'High', description: 'Essential pulse crop' }
+      { crop: 'coffee', category: 'Plantation Crops', areaShare: '65%', suitability: 'High', description: 'India’s coffee capital (Arabica & Robusta)' },
+      { crop: 'rice', category: 'Cereals', areaShare: '18%', suitability: 'High', description: 'Valley floor paddy cultivation' },
+      { crop: 'orange', category: 'Horticulture (Fruits)', areaShare: '10%', suitability: 'High', description: 'Famous Coorg Mandarin orange' },
+      { crop: 'banana', category: 'Horticulture (Fruits)', areaShare: '4%', suitability: 'High', description: 'Intercropped in coffee estates' }
     ]
   },
   'Bengaluru Rural': {
@@ -122,6 +80,20 @@ export const DISTRICT_REGIONAL_AGRICULTURE = {
       { crop: 'papaya', category: 'Horticulture (Fruits)', areaShare: '8%', suitability: 'High', description: 'High value fruit crop' }
     ]
   },
+  'Bengaluru Urban': {
+    zone: 'Zone 5 - Eastern Dry Zone',
+    soilGroup: 'Red Loamy & Clayey Soil',
+    avgAnnualRainfallMm: 860,
+    irrigationType: 'Drip & Peri-Urban Borewell',
+    primaryCrops: [
+      { crop: 'ragi', category: 'Cereals/Millets', areaShare: '32%', suitability: 'High', description: 'Staple millet across Anekal and Yelahanka belts' },
+      { crop: 'tomato', category: 'Horticulture (Vegetables)', areaShare: '22%', suitability: 'High', description: 'High-demand peri-urban vegetable crop' },
+      { crop: 'grapes', category: 'Horticulture (Fruits)', areaShare: '14%', suitability: 'High', description: 'Bangalore Blue commercial viticulture' },
+      { crop: 'maize', category: 'Cereals', areaShare: '12%', suitability: 'High', description: 'Commercial cereal & fodder crop' },
+      { crop: 'banana', category: 'Horticulture (Fruits)', areaShare: '10%', suitability: 'High', description: 'Irrigated horticultural fruit crop' },
+      { crop: 'papaya', category: 'Horticulture (Fruits)', areaShare: '10%', suitability: 'High', description: 'Fresh market horticultural fruit' }
+    ]
+  },
   'Shivamogga': {
     zone: 'Zone 8 - Southern Transition Zone / Malnad',
     soilGroup: 'Red Clay Loam & Laterite',
@@ -134,124 +106,47 @@ export const DISTRICT_REGIONAL_AGRICULTURE = {
       { crop: 'banana', category: 'Horticulture', areaShare: '6%', suitability: 'High', description: 'Intercropped in garden lands' }
     ]
   },
-  'Belagavi': {
-    zone: 'Zone 3 - Northern Transition Zone',
-    soilGroup: 'Black Cotton (Vertisols) & Red Clay',
-    avgAnnualRainfallMm: 820,
-    irrigationType: 'Canal (Ghataprabha/Malaprabha) & Rainfed',
+  'Mysuru': {
+    zone: 'Zone 6 - Southern Dry Zone',
+    soilGroup: 'Red Sandy & Red Loamy Soil',
+    avgAnnualRainfallMm: 780,
+    irrigationType: 'Kabini & KRS Canal Irrigated',
     primaryCrops: [
-      { crop: 'maize', category: 'Cereals', areaShare: '28%', suitability: 'High', description: 'Major cereal grain crop' },
-      { crop: 'cotton', category: 'Fiber Crops', areaShare: '18%', suitability: 'High', description: 'Commercial black soil fiber crop' },
-      { crop: 'chickpea', category: 'Pulses', areaShare: '16%', suitability: 'High', description: 'Rabi Bengal gram in deep black soils' },
-      { crop: 'groundnut', category: 'Oilseeds', areaShare: '12%', suitability: 'High', description: 'Kharif oilseed' },
-      { crop: 'soybean', category: 'Legumes/Oilseeds', areaShare: '10%', suitability: 'High', description: 'Rich leguminous oilseed' },
-      { crop: 'rice', category: 'Cereals', areaShare: '8%', suitability: 'Medium', description: 'Grown in high rainfall western talukas (Khanapur)' }
+      { crop: 'ragi', category: 'Cereals/Millets', areaShare: '30%', suitability: 'High', description: 'Dominant staple cereal of Mysuru region' },
+      { crop: 'rice', category: 'Cereals', areaShare: '26%', suitability: 'High', description: 'Canal irrigated paddy in HD Kote and T Narsipura' },
+      { crop: 'cotton', category: 'Fiber Crops', areaShare: '16%', suitability: 'High', description: 'Major cash crop in rainfed tracts' },
+      { crop: 'maize', category: 'Cereals', areaShare: '14%', suitability: 'High', description: 'High commercial demand grain' },
+      { crop: 'tobacco', category: 'Cash Crops', areaShare: '8%', suitability: 'High', description: 'Commercial flue-cured Virginia tobacco belt' },
+      { crop: 'banana', category: 'Horticulture (Fruits)', areaShare: '6%', suitability: 'High', description: 'Nanjangud banana and plantain varieties' }
     ]
   },
-  'Dharwad': {
-    zone: 'Zone 3 - Northern Transition Zone',
-    soilGroup: 'Medium to Deep Black Cotton Soil',
-    avgAnnualRainfallMm: 770,
-    irrigationType: 'Rainfed & Borewell',
+  'Mandya': {
+    zone: 'Zone 6 - Southern Dry Zone',
+    soilGroup: 'Red Sandy Loam & Alluvial',
+    avgAnnualRainfallMm: 700,
+    irrigationType: 'KRS Canal Irrigated & Borewell',
     primaryCrops: [
-      { crop: 'cotton', category: 'Fiber Crops', areaShare: '26%', suitability: 'High', description: 'Famous black soil cotton tract' },
-      { crop: 'chickpea', category: 'Pulses', areaShare: '22%', suitability: 'High', description: 'Primary Rabi pulse crop' },
-      { crop: 'maize', category: 'Cereals', areaShare: '20%', suitability: 'High', description: 'Dominant Kharif cereal' },
-      { crop: 'groundnut', category: 'Oilseeds', areaShare: '14%', suitability: 'High', description: 'Kharif oilseed' },
-      { crop: 'mungbean', category: 'Pulses', areaShare: '8%', suitability: 'Medium', description: 'Short duration Kharif pulse' }
-    ]
-  },
-  'Kalaburagi': {
-    zone: 'Zone 2 - North Eastern Dry Zone',
-    soilGroup: 'Deep Black Cotton Soils (Vertisols)',
-    avgAnnualRainfallMm: 750,
-    irrigationType: 'Rainfed Dryland Agriculture',
-    primaryCrops: [
-      { crop: 'pigeonpeas', category: 'Pulses', areaShare: '42%', suitability: 'High', description: 'Pulse bowl of Karnataka (Red Gram / Tur)' },
-      { crop: 'chickpea', category: 'Pulses', areaShare: '24%', suitability: 'High', description: 'Major Rabi legume crop' },
-      { crop: 'cotton', category: 'Fiber Crops', areaShare: '14%', suitability: 'High', description: 'Commercial cash crop in deep black soil' },
-      { crop: 'mungbean', category: 'Pulses', areaShare: '8%', suitability: 'Medium', description: 'Early season Kharif pulse' }
-    ]
-  },
-  'Dakshina Kannada': {
-    zone: 'Zone 10 - Coastal Zone',
-    soilGroup: 'Laterite & Coastal Alluvial',
-    avgAnnualRainfallMm: 3900,
-    irrigationType: 'High Rainfall & River Basins',
-    primaryCrops: [
-      { crop: 'arecanut', category: 'Plantation Crops', areaShare: '36%', suitability: 'High', description: 'Dominant commercial cash plantation crop' },
-      { crop: 'coconut', category: 'Plantation Crops', areaShare: '32%', suitability: 'High', description: 'Coastal perennial oil palm/coconut' },
-      { crop: 'rice', category: 'Cereals', areaShare: '18%', suitability: 'High', description: 'Paddy in coastal flood plains' },
-      { crop: 'cashew', category: 'Plantation Crops', areaShare: '8%', suitability: 'High', description: 'Hill slope plantation' },
-      { crop: 'banana', category: 'Horticulture (Fruits)', areaShare: '4%', suitability: 'High', description: 'Tropical coastal fruit' }
-    ]
-  },
-  'Uttara Kannada': {
-    zone: 'Zone 10 & Zone 9 - Coastal & Malnad Transition',
-    soilGroup: 'Laterite & Forest Soil',
-    avgAnnualRainfallMm: 3200,
-    irrigationType: 'High Rainfall & Springs',
-    primaryCrops: [
-      { crop: 'rice', category: 'Cereals', areaShare: '42%', suitability: 'High', description: 'Staple valley paddy' },
-      { crop: 'arecanut', category: 'Plantation Crops', areaShare: '24%', suitability: 'High', description: 'Spice valley gardens (Sirsi / Siddapur)' },
-      { crop: 'coconut', category: 'Plantation Crops', areaShare: '18%', suitability: 'High', description: 'Coastal coconut belt' },
-      { crop: 'cashew', category: 'Plantation Crops', areaShare: '10%', suitability: 'High', description: 'Coastal processing cashew' }
-    ]
-  },
-  'Kodagu': {
-    zone: 'Zone 9 - Hill Zone (Malnad)',
-    soilGroup: 'Deep Forest Loamy Soil',
-    avgAnnualRainfallMm: 2700,
-    irrigationType: 'High Rainfall & Hill Springs',
-    primaryCrops: [
-      { crop: 'coffee', category: 'Plantation Crops', areaShare: '65%', suitability: 'High', description: 'India’s coffee capital (Arabica & Robusta)' },
-      { crop: 'rice', category: 'Cereals', areaShare: '18%', suitability: 'High', description: 'Valley floor paddy cultivation' },
-      { crop: 'orange', category: 'Horticulture (Fruits)', areaShare: '10%', suitability: 'High', description: 'Famous Coorg Mandarin orange' },
-      { crop: 'banana', category: 'Horticulture (Fruits)', areaShare: '4%', suitability: 'High', description: 'Intercropped in coffee estates' }
-    ]
-  },
-  'Chitradurga': {
-    zone: 'Zone 4 - Central Dry Zone',
-    soilGroup: 'Medium Black & Red Sandy Soil',
-    avgAnnualRainfallMm: 570,
-    irrigationType: 'Borewell & Rainfed',
-    primaryCrops: [
-      { crop: 'groundnut', category: 'Oilseeds', areaShare: '30%', suitability: 'High', description: 'Major dryland oilseed production' },
-      { crop: 'maize', category: 'Cereals', areaShare: '26%', suitability: 'High', description: 'Kharif commercial grain' },
-      { crop: 'ragi', category: 'Cereals/Millets', areaShare: '18%', suitability: 'High', description: 'Dryland millet crop' },
-      { crop: 'pomegranate', category: 'Horticulture (Fruits)', areaShare: '12%', suitability: 'High', description: 'Commercial arid horticulture fruit' },
-      { crop: 'onion', category: 'Horticulture (Vegetables)', areaShare: '8%', suitability: 'High', description: 'Major commercial onion growing region' }
+      { crop: 'sugarcane', category: 'Cash Crops / Sugar', areaShare: '34%', suitability: 'High', description: 'Flagship KRS canal-irrigated commercial sugarcane belt ("Sugar Bowl of Karnataka")' },
+      { crop: 'rice', category: 'Cereals', areaShare: '28%', suitability: 'High', description: 'Canal irrigated paddy belt of Visvesvaraya Canal' },
+      { crop: 'ragi', category: 'Cereals/Millets', areaShare: '18%', suitability: 'High', description: 'Primary staple millet crop' },
+      { crop: 'maize', category: 'Cereals', areaShare: '10%', suitability: 'High', description: 'Important commercial grain crop' },
+      { crop: 'coconut', category: 'Plantation', areaShare: '6%', suitability: 'High', description: 'Plentiful along canal systems' },
+      { crop: 'pigeonpeas', category: 'Pulses', areaShare: '4%', suitability: 'Medium', description: 'Pulse crop' }
     ]
   }
 };
 
-const DEFAULT_KARNATAKA_AGRICULTURE = {
-  zone: 'Karnataka Agro-Climatic Zone',
-  soilGroup: 'Red Sandy Loam & Black Soil Mix',
-  avgAnnualRainfallMm: 900,
-  irrigationType: 'Borewell & Rainfed',
-  primaryCrops: [
-    { crop: 'maize', category: 'Cereals', areaShare: '25%', suitability: 'High', description: 'Widely cultivated versatile cereal across Karnataka' },
-    { crop: 'ragi', category: 'Cereals/Millets', areaShare: '20%', suitability: 'High', description: 'Staple dryland cereal millet' },
-    { crop: 'pigeonpeas', category: 'Pulses', areaShare: '12%', suitability: 'High', description: 'Key leguminous pulse crop' },
-    { crop: 'groundnut', category: 'Oilseeds', areaShare: '10%', suitability: 'High', description: 'Oilseed suited to light soils' },
-    { crop: 'chickpea', category: 'Pulses', areaShare: '8%', suitability: 'Medium', description: 'Rabi season pulse crop' }
-  ]
-};
-
-import { normalizeLocation } from './locationService.js';
-
 /**
- * Stage 1: Get regional crop candidates for a given district.
+ * Stage 1: Get regional crop candidates for a given supported district.
  */
 export const getRegionalCropCandidates = (district, state = 'Karnataka') => {
-  const normLoc = normalizeLocation(district, state);
-  const canonicalName = normLoc?.district || normLoc?.canonicalName || (district ? district.trim() : 'Chikkaballapura');
-  const data = DISTRICT_REGIONAL_AGRICULTURE[canonicalName] || DEFAULT_KARNATAKA_AGRICULTURE;
+  const normLoc = normalizeLocation(district || 'Chikkaballapura', state);
+  const canonicalName = normLoc?.success ? normLoc.district : 'Chikkaballapura';
+  const data = DISTRICT_REGIONAL_AGRICULTURE[canonicalName] || DISTRICT_REGIONAL_AGRICULTURE['Chikkaballapura'];
 
   return {
     district: canonicalName,
-    state,
+    state: 'Karnataka',
     zone: data.zone,
     soilGroup: data.soilGroup,
     avgAnnualRainfallMm: data.avgAnnualRainfallMm,

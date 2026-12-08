@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 import FarmerProfile from '../models/FarmerProfile.js';
+import { normalizeLocation } from '../services/locationService.js';
 
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET || 'agrisense_jwt_super_secret_key_2026', {
@@ -16,6 +17,11 @@ export const registerUser = async (req, res) => {
       return res.status(400).json({ message: 'Please provide name, email, and password' });
     }
 
+    const loc = normalizeLocation(district || 'Chikkaballapura', state || 'Karnataka');
+    if (!loc.success) {
+      return res.status(400).json({ message: loc.error });
+    }
+
     const userExists = await User.findOne({ email });
     if (userExists) {
       return res.status(400).json({ message: 'A user with this email address already exists.' });
@@ -23,11 +29,13 @@ export const registerUser = async (req, res) => {
 
     const user = await User.create({ name, email, password });
 
-    // Auto-create Farmer Profile
+    // Auto-create Farmer Profile strictly under supported Karnataka district
     await FarmerProfile.create({
       userId: user._id,
-      state: state || 'Maharashtra',
-      district: district || 'Pune'
+      state: loc.state,
+      district: loc.district,
+      latitude: loc.latitude,
+      longitude: loc.longitude
     });
 
     res.status(201).json({

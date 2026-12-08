@@ -1,12 +1,19 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useRef } from 'react';
 import { SmartFarmingLayout } from '../components/layout/SmartFarmingLayout.jsx';
-import { detectCropDisease, getDiseaseHistory } from '../services/diseaseService.js';
+import { detectCropDisease } from '../services/diseaseService.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import {
-  Upload, Camera, Bug, AlertTriangle, CheckCircle2, ShieldCheck,
-  Sparkles, RefreshCw, Layers, Leaf, AlertOctagon, Info, ArrowRight,
-  TrendingDown, Check, Activity
+  Upload, Camera, Bug, AlertTriangle, CheckCircle2,
+  Sparkles, RefreshCw, Leaf, AlertOctagon, Info,
+  Check, Activity
 } from 'lucide-react';
+
+const formatCelsius = (text) => {
+  if (!text || typeof text !== 'string') return '';
+  return text
+    .replace(/(\d(?:\.\d+)?(?:\s*[-–to]+\s*\d+(?:\.\d+)?)?)\s*(?:Â°|°|\uFFFD|deg\s*)?\s*C\b/gi, '$1°C')
+    .replace(/Â°C/g, '°C');
+};
 
 export const CropDiseasePage = () => {
   const { lang, t } = useLanguage();
@@ -17,39 +24,53 @@ export const CropDiseasePage = () => {
   const [diagnosis, setDiagnosis] = useState(null);
   const [error, setError] = useState('');
   const [activeTab, setActiveTab] = useState('organic'); // 'organic' | 'chemical' | 'preventive'
-  const [history, setHistory] = useState([]);
-  const [loadingHistory, setLoadingHistory] = useState(false);
   const fileInputRef = useRef(null);
 
   const CROP_OPTIONS = [
-    { value: '', label: lang === 'kn' ? '⚡ ಸ್ವಯಂ ಪತ್ತೆ (Auto-Detect)' : '⚡ Auto-Detect Crop' },
+    { value: '', label: lang === 'kn' ? '⚡ ಸ್ವಯಂ ಪತ್ತೆ (Auto-Detect Crop)' : '⚡ Auto-Detect Crop' },
+    { value: 'Chilli / Bell Pepper', label: lang === 'kn' ? 'ಮೆಣಸಿನಕಾಯಿ / ದೊಣ್ಣೆ ಮೆಣಸಿನಕಾಯಿ (Chilli / Bell Pepper)' : 'Chilli / Bell Pepper' },
     { value: 'Tomato', label: lang === 'kn' ? 'ಟೊಮೆಟೊ (Tomato)' : 'Tomato' },
     { value: 'Potato', label: lang === 'kn' ? 'ಆಲೂಗಡ್ಡೆ (Potato)' : 'Potato' },
-    { value: 'Corn', label: lang === 'kn' ? 'ಮೆಕ್ಕೆಜೋಳ (Corn/Maize)' : 'Corn / Maize' },
-    { value: 'Rice', label: lang === 'kn' ? 'ಬತ್ತ / ಅಕ್ಕಿ (Rice/Paddy)' : 'Rice / Paddy' },
+    { value: 'Corn / Maize', label: lang === 'kn' ? 'ಮೆಕ್ಕೆಜೋಳ (Corn / Maize)' : 'Corn / Maize' },
+    { value: 'Rice / Paddy', label: lang === 'kn' ? 'ಭತ್ತ / ಅಕ್ಕಿ (Rice / Paddy)' : 'Rice / Paddy' },
     { value: 'Cotton', label: lang === 'kn' ? 'ಹತ್ತಿ (Cotton)' : 'Cotton' },
+    { value: 'Sugarcane', label: lang === 'kn' ? 'ಕಬ್ಬು (Sugarcane)' : 'Sugarcane' },
     { value: 'Grape', label: lang === 'kn' ? 'ದ್ರಾಕ್ಷಿ (Grape)' : 'Grape' },
     { value: 'Apple', label: lang === 'kn' ? 'ಸೇಬು (Apple)' : 'Apple' },
-    { value: 'Chilli', label: lang === 'kn' ? 'ಮೆಣಸಿನಕಾಯಿ (Chilli)' : 'Chilli / Pepper' },
+    { value: 'Orange / Citrus', label: lang === 'kn' ? 'ಕಿತ್ತಳೆ / ಸಿಟ್ರಸ್ (Orange / Citrus)' : 'Orange / Citrus' },
+    { value: 'Coffee', label: lang === 'kn' ? 'ಕಾಫಿ (Coffee)' : 'Coffee' },
+    { value: 'Areca Nut', label: lang === 'kn' ? 'ಅಡಿಕೆ (Areca Nut)' : 'Areca Nut' },
+    { value: 'Banana', label: lang === 'kn' ? 'ಬಾಳೆ (Banana)' : 'Banana' },
+    { value: 'Mango', label: lang === 'kn' ? 'ಮಾವು (Mango)' : 'Mango' },
   ];
 
-  const fetchHistory = async () => {
+  const runDiagnosis = async (fileToAnalyze, cropSpeciesValue) => {
+    if (!fileToAnalyze) return;
+    setLoading(true);
+    setError('');
+
     try {
-      setLoadingHistory(true);
-      const res = await getDiseaseHistory();
-      if (res && res.success && Array.isArray(res.history)) {
-        setHistory(res.history);
+      const formData = new FormData();
+      formData.append('image', fileToAnalyze);
+      formData.append('crop_species', cropSpeciesValue || '');
+      if (cropSpeciesValue) {
+        formData.append('cropHint', cropSpeciesValue);
+      }
+
+      const res = await detectCropDisease(formData);
+      if (res && res.success && res.diagnosis) {
+        setDiagnosis(res.diagnosis);
+      } else {
+        throw new Error(res.message || 'Diagnosis failed');
       }
     } catch (err) {
-      console.warn('[CropDiseasePage] History fetch error:', err.message);
+      console.error('[Disease Detection Error]', err);
+      const msg = err.response?.data?.message || err.message;
+      setError(msg || (lang === 'kn' ? 'ರೋಗ ಪತ್ತೆ ವಿಫಲವಾಗಿದೆ.' : 'Disease diagnosis failed. Please try again.'));
     } finally {
-      setLoadingHistory(false);
+      setLoading(false);
     }
   };
-
-  useEffect(() => {
-    fetchHistory();
-  }, []);
 
   const handleFileSelect = (file) => {
     if (!file) return;
@@ -75,8 +96,17 @@ export const CropDiseasePage = () => {
     }
 
     setError('');
+    setDiagnosis(null);
     setSelectedFile(file);
     setPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const handleCropChange = (e) => {
+    const newCrop = e.target.value;
+    setCropHint(newCrop);
+    if (selectedFile && !loading) {
+      runDiagnosis(selectedFile, newCrop);
+    }
   };
 
   const handleDrop = (e) => {
@@ -100,31 +130,7 @@ export const CropDiseasePage = () => {
       );
       return;
     }
-
-    setLoading(true);
-    setError('');
-
-    try {
-      const formData = new FormData();
-      formData.append('image', selectedFile);
-      if (cropHint) {
-        formData.append('cropHint', cropHint);
-      }
-
-      const res = await detectCropDisease(formData);
-      if (res && res.success && res.diagnosis) {
-        setDiagnosis(res.diagnosis);
-        fetchHistory(); // refresh history list
-      } else {
-        throw new Error(res.message || 'Diagnosis failed');
-      }
-    } catch (err) {
-      console.error('[Disease Detection Error]', err);
-      const msg = err.response?.data?.message || err.message;
-      setError(msg || (lang === 'kn' ? 'ರೋಗ ಪತ್ತೆ ವಿಫಲವಾಗಿದೆ.' : 'Disease diagnosis failed. Please try again.'));
-    } finally {
-      setLoading(false);
-    }
+    await runDiagnosis(selectedFile, cropHint);
   };
 
   const handleReset = () => {
@@ -137,8 +143,8 @@ export const CropDiseasePage = () => {
     }
   };
 
-  const getSeverityBadge = (severity, isHealthy) => {
-    if (isHealthy || severity === 'Healthy') {
+  const getSeverityBadge = (severity, isHealthy, severityLabel) => {
+    if (isHealthy || severity === 'Healthy' || severityLabel === 'Healthy') {
       return (
         <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-300 flex items-center gap-1.5">
           <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
@@ -146,7 +152,7 @@ export const CropDiseasePage = () => {
         </span>
       );
     }
-    if (severity === 'Severe') {
+    if (severity === 'Severe' || severity === 'Severe Infection' || severityLabel === 'Severe Infection') {
       return (
         <span className="px-3 py-1 rounded-full bg-red-100 text-red-800 text-xs font-bold border border-red-300 flex items-center gap-1.5">
           <AlertOctagon className="w-3.5 h-3.5 text-red-600" />
@@ -154,7 +160,7 @@ export const CropDiseasePage = () => {
         </span>
       );
     }
-    if (severity === 'Moderate') {
+    if (severity === 'Moderate' || severity === 'Moderate Infection' || severityLabel === 'Moderate Infection') {
       return (
         <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold border border-amber-300 flex items-center gap-1.5">
           <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
@@ -170,6 +176,25 @@ export const CropDiseasePage = () => {
     );
   };
 
+  const displayPlant = diagnosis?.plant_species || diagnosis?.crop || '';
+  const displayDisease = diagnosis?.disease_name || diagnosis?.diseaseName || '';
+  const displayTitle = diagnosis?.title || `${displayPlant} - ${displayDisease}`;
+  const displayPathogen = formatCelsius(diagnosis?.causal_pathogen || diagnosis?.pathogen);
+  const displaySymptoms = formatCelsius(diagnosis?.observable_symptoms || diagnosis?.symptoms);
+  const displayCauses = formatCelsius(diagnosis?.favorable_conditions || diagnosis?.causes);
+  const displayOrganic = formatCelsius(diagnosis?.treatment_protocol?.organic_remedies || diagnosis?.treatment?.organic);
+  const displayChemical = formatCelsius(diagnosis?.treatment_protocol?.chemical_treatment || diagnosis?.treatment?.chemical);
+  const displayPreventive = formatCelsius(diagnosis?.treatment_protocol?.preventive_practices || diagnosis?.treatment?.preventive);
+
+  const necroticPct = Number(diagnosis?.metrics?.necroticLesionPercent ?? 0);
+  const chlorosisPct = Number(diagnosis?.metrics?.chlorosisPercent ?? 0);
+  const damagedPct = Number(
+    diagnosis?.metrics?.damagedPercent ??
+    diagnosis?.damaged_percent ??
+    diagnosis?.damagedPercent ??
+    Number((necroticPct + chlorosisPct).toFixed(1))
+  );
+
   return (
     <SmartFarmingLayout>
       <div className="max-w-6xl mx-auto space-y-8 pb-12">
@@ -177,12 +202,8 @@ export const CropDiseasePage = () => {
         {/* Page Header */}
         <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-amber-950 rounded-3xl p-6 sm:p-8 text-white shadow-xl relative overflow-hidden">
           <div className="absolute right-0 top-0 w-80 h-80 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
-          
+
           <div className="relative z-10">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold mb-3 border border-amber-500/30">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>{lang === 'kn' ? 'ಕಂಪ್ಯೂಟರ್ ವಿಷನ್ ಮತ್ತು ಸಸ್ಯ ರೋಗಶಾಸ್ತ್ರ' : 'Computer Vision & Deep Pathology'}</span>
-            </div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight mb-2 flex items-center gap-3">
               <Bug className="w-8 h-8 text-amber-400 shrink-0" />
               <span>{t('disease_title')}</span>
@@ -195,7 +216,7 @@ export const CropDiseasePage = () => {
 
         {/* MAIN SCAN & DIAGNOSIS WORKFLOW */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          
+
           {/* LEFT COLUMN: Upload & Parameters (5 cols) */}
           <div className="lg:col-span-5 space-y-6">
             <div className="bg-white rounded-3xl p-6 border border-slate-200 shadow-sm">
@@ -216,14 +237,14 @@ export const CropDiseasePage = () => {
                 )}
               </div>
 
-              {/* Crop Hint Selection */}
+              {/* Crop Species Selector (auto-reruns diagnosis when changed with an uploaded leaf) */}
               <div className="mb-4">
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
                   {t('crop_hint_label')}
                 </label>
                 <select
                   value={cropHint}
-                  onChange={(e) => setCropHint(e.target.value)}
+                  onChange={handleCropChange}
                   className="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/50 cursor-pointer"
                 >
                   {CROP_OPTIONS.map((opt) => (
@@ -232,6 +253,13 @@ export const CropDiseasePage = () => {
                     </option>
                   ))}
                 </select>
+                {selectedFile && (
+                  <p className="text-[11px] text-slate-500 mt-1.5 font-medium">
+                    {lang === 'kn'
+                      ? 'ಬೆಳೆ ಆಯ್ಕೆ ಬದಲಿಸಿದ ತಕ್ಷಣ ಸ್ವಯಂಚಾಲಿತವಾಗಿ ಮರು-ಪರೀಕ್ಷಿಸಲಾಗುತ್ತದೆ.'
+                      : 'Selecting a specific crop constrains Gemini Vision and auto-updates diagnosis.'}
+                  </p>
+                )}
               </div>
 
               {/* Drag and Drop Upload Area */}
@@ -347,19 +375,19 @@ export const CropDiseasePage = () => {
                   </div>
                 </div>
                 <h3 className="text-lg font-black text-slate-900">
-                  {lang === 'kn' ? 'ಎಲೆ ಅಂಗಾಂಶ ಹಾಗೂ ರೋಗಶಾಸ್ತ್ರ ವಿಶ್ಲೇಷಿಸಲಾಗುತ್ತಿದೆ...' : 'Analyzing Leaf Tissue & Pathology...'}
+                  {lang === 'kn' ? 'ಎಲೆ ಅಂಗಾಂಶ ಹಾಗೂ ರೋಗಶಾಸ್ತ್ರ ವಿಶ್ಲೇಷಿಸಲಾಗುತ್ತಿದೆ...' : 'Analyzing Leaf Image with Gemini Vision & Spectral CV...'}
                 </h3>
                 <p className="text-xs text-slate-500 max-w-md mx-auto">
                   {lang === 'kn'
-                    ? 'ಕಂಪ್ಯೂಟರ್ ವಿಷನ್ ಮತ್ತು ಸಸ್ಯಶಾಸ್ತ್ರ ಎಂಜಿನ್ ಮೂಲಕ ರೋಗಾಣು, ತೀವ್ರತೆ ಮತ್ತು ಚಿಕಿತ್ಸಾ ವಿಧಾನಗಳನ್ನು ಸಿದ್ಧಪಡಿಸಲಾಗುತ್ತಿದೆ.'
-                    : 'Classifying fungal/bacterial symptoms, computing necrotic surface ratio, and preparing organic and chemical prescription.'}
+                    ? 'ಹಿನ್ನೆಲೆ ಪ್ರತ್ಯೇಕಿಸಿ, ರೋಗಪೀಡಿತ ಅಂಗಾಂಶದ ಶೇಕಡಾವಾರು ಪ್ರಮಾಣ ಮತ್ತು ಚಿಕಿತ್ಸಾ ಕ್ರಮಗಳನ್ನು ಲೆಕ್ಕಹಾಕಲಾಗುತ್ತಿದೆ.'
+                    : 'Isolating leaf foreground, computing necrotic & chlorotic leaf damage, and running Gemini 2.5 Flash pathology analysis.'}
                 </p>
               </div>
             )}
 
             {!loading && diagnosis && (
               <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm space-y-6">
-                
+
                 {/* Header Banner */}
                 <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-100">
                   <div>
@@ -367,62 +395,56 @@ export const CropDiseasePage = () => {
                       {t('diagnosis_result_title')}
                     </span>
                     <h2 className="text-2xl font-black text-slate-900 mt-0.5">
-                      {diagnosis.crop} - {diagnosis.diseaseName}
+                      {displayTitle}
                     </h2>
                   </div>
                   <div>
-                    {getSeverityBadge(diagnosis.severity, diagnosis.isHealthy)}
+                    {getSeverityBadge(
+                      diagnosis.severity,
+                      diagnosis.isHealthy,
+                      diagnosis.severity_label || diagnosis.severityLabel
+                    )}
                   </div>
                 </div>
 
-                {/* Status Hero Card */}
-                <div className={`p-4 rounded-2xl border flex items-center justify-between ${
+                {/* Status Hero Card (AI Confidence removed cleanly) */}
+                <div className={`p-4 rounded-2xl border flex items-center gap-3 ${
                   diagnosis.isHealthy
                     ? 'bg-emerald-50 border-emerald-200'
                     : 'bg-amber-50 border-amber-200'
                 }`}>
-                  <div className="flex items-center gap-3">
-                    <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold ${
-                      diagnosis.isHealthy ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white'
-                    }`}>
-                      {diagnosis.isHealthy ? <Check className="w-6 h-6" /> : <AlertTriangle className="w-6 h-6" />}
-                    </div>
-                    <div>
-                      <p className="text-sm font-black text-slate-900">
-                        {diagnosis.isHealthy ? t('healthy_badge') : t('crop_disease_detected')}
-                      </p>
-                      <p className="text-xs text-slate-600 mt-0.5">
-                        <span className="font-bold">{t('pathogen_label')}:</span> {diagnosis.pathogen || 'None'}
-                      </p>
-                    </div>
+                  <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold shrink-0 ${
+                    diagnosis.isHealthy ? 'bg-emerald-600 text-white' : 'bg-amber-600 text-white'
+                  }`}>
+                    {diagnosis.isHealthy ? <Check className="w-6 h-6" /> : <AlertTriangle className="w-6 h-6" />}
                   </div>
-                  <div className="text-right">
-                    <span className="text-[10px] uppercase font-bold text-slate-500 block">
-                      {t('confidence_score')}
-                    </span>
-                    <span className="text-lg font-black text-slate-900">
-                      {diagnosis.confidence}%
-                    </span>
+                  <div>
+                    <p className="text-sm font-black text-slate-900">
+                      {diagnosis.isHealthy ? t('healthy_badge') : t('crop_disease_detected')}
+                    </p>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      <span className="font-bold">{t('pathogen_label')}:</span> {displayPathogen || 'None'}
+                    </p>
                   </div>
                 </div>
 
-                {/* Spectral Foliage Metrics */}
+                {/* Spectral Foliage Analysis (Damaged Leaf Area, Necrotic Lesions, Chlorosis only) */}
                 <div className="bg-slate-50 p-5 rounded-2xl border border-slate-200">
                   <h3 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3 flex items-center gap-2">
                     <Activity className="w-4 h-4 text-farm-600" />
                     <span>{t('metrics_foliage')}</span>
                   </h3>
                   <div className="space-y-3">
-                    {/* Green tissue */}
+                    {/* Damaged Leaf Area */}
                     <div>
                       <div className="flex justify-between text-xs font-bold text-slate-700 mb-1">
-                        <span>{t('green_tissue')}</span>
-                        <span className="text-emerald-700">{diagnosis.metrics?.greenTissuePercent}%</span>
+                        <span>{lang === 'kn' ? 'ಹಾನಿಯಾದ ಎಲೆ ಪ್ರದೇಶ' : 'Damaged Leaf Area'}</span>
+                        <span className="text-slate-900">{damagedPct}%</span>
                       </div>
                       <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
                         <div
-                          className="bg-emerald-500 h-2.5 rounded-full transition-all duration-500"
-                          style={{ width: `${diagnosis.metrics?.greenTissuePercent || 0}%` }}
+                          className="bg-slate-800 h-2.5 rounded-full transition-all duration-500"
+                          style={{ width: `${Math.min(100, damagedPct)}%` }}
                         ></div>
                       </div>
                     </div>
@@ -431,12 +453,12 @@ export const CropDiseasePage = () => {
                     <div>
                       <div className="flex justify-between text-xs font-bold text-slate-700 mb-1">
                         <span>{t('necrotic_lesions')}</span>
-                        <span className="text-red-700">{diagnosis.metrics?.necroticLesionPercent}%</span>
+                        <span className="text-red-700">{necroticPct}%</span>
                       </div>
                       <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
                         <div
                           className="bg-red-500 h-2.5 rounded-full transition-all duration-500"
-                          style={{ width: `${diagnosis.metrics?.necroticLesionPercent || 0}%` }}
+                          style={{ width: `${Math.min(100, necroticPct)}%` }}
                         ></div>
                       </div>
                     </div>
@@ -445,12 +467,12 @@ export const CropDiseasePage = () => {
                     <div>
                       <div className="flex justify-between text-xs font-bold text-slate-700 mb-1">
                         <span>{t('chlorosis')}</span>
-                        <span className="text-amber-700">{diagnosis.metrics?.chlorosisPercent}%</span>
+                        <span className="text-amber-700">{chlorosisPct}%</span>
                       </div>
                       <div className="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
                         <div
                           className="bg-amber-400 h-2.5 rounded-full transition-all duration-500"
-                          style={{ width: `${diagnosis.metrics?.chlorosisPercent || 0}%` }}
+                          style={{ width: `${Math.min(100, chlorosisPct)}%` }}
                         ></div>
                       </div>
                     </div>
@@ -464,7 +486,7 @@ export const CropDiseasePage = () => {
                       {t('symptoms_label')}
                     </h4>
                     <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
-                      {diagnosis.symptoms || (lang === 'kn' ? 'ಯಾವುದೇ ಅಸಹಜ ರೋಗಲಕ್ಷಣಗಳಿಲ್ಲ.' : 'No visible pathogenic lesions.')}
+                      {displaySymptoms || (lang === 'kn' ? 'ಯಾವುದೇ ಅಸಹಜ ರೋಗಲಕ್ಷಣಗಳಿಲ್ಲ.' : 'No visible pathogenic lesions.')}
                     </p>
                   </div>
 
@@ -473,7 +495,7 @@ export const CropDiseasePage = () => {
                       {t('causes_label')}
                     </h4>
                     <p className="text-xs sm:text-sm text-slate-700 leading-relaxed font-medium">
-                      {diagnosis.causes || (lang === 'kn' ? 'ಅನುಕೂಲಕರ ಕೃಷಿ ವಾತಾವರಣ.' : 'Optimal agronomic environment.')}
+                      {displayCauses || (lang === 'kn' ? 'ಅನುಕೂಲಕರ ಕೃಷಿ ವಾತಾವರಣ.' : 'Optimal agronomic environment.')}
                     </p>
                   </div>
                 </div>
@@ -527,7 +549,7 @@ export const CropDiseasePage = () => {
                         <span className="font-bold text-emerald-700 block mb-1">
                           {lang === 'kn' ? 'ಜೈವಿಕ ಹಾಗೂ ಸಾವಯವ ಸಲಹೆ:' : 'Organic Recommendation:'}
                         </span>
-                        {diagnosis.treatment?.organic || (lang === 'kn' ? 'ಯಾವುದೇ ಚಿಕಿತ್ಸೆ ಅಗತ್ಯವಿಲ್ಲ.' : 'Standard crop maintenance only.')}
+                        {displayOrganic || (lang === 'kn' ? 'ಯಾವುದೇ ಚಿಕಿತ್ಸೆ ಅಗತ್ಯವಿಲ್ಲ.' : 'Standard crop maintenance only.')}
                       </div>
                     )}
                     {activeTab === 'chemical' && (
@@ -535,7 +557,7 @@ export const CropDiseasePage = () => {
                         <span className="font-bold text-blue-700 block mb-1">
                           {lang === 'kn' ? 'ವೈಜ್ಞಾನಿಕ ರಾಸಾಯನಿಕ ಔಷಧ ಹಾಗೂ ಪ್ರಮಾಣ:' : 'Chemical Ingredient & Precise Dosage:'}
                         </span>
-                        {diagnosis.treatment?.chemical || (lang === 'kn' ? 'ರಾಸಾಯನಿಕ ಸಿಂಪಡಣೆ ಅಗತ್ಯವಿಲ್ಲ.' : 'No chemical spraying required.')}
+                        {displayChemical || (lang === 'kn' ? 'ರಾಸಾಯನಿಕ ಸಿಂಪಡಣೆ ಅಗತ್ಯವಿಲ್ಲ.' : 'No chemical spraying required.')}
                       </div>
                     )}
                     {activeTab === 'preventive' && (
@@ -543,7 +565,7 @@ export const CropDiseasePage = () => {
                         <span className="font-bold text-purple-700 block mb-1">
                           {lang === 'kn' ? 'ದೀರ್ಘಕಾಲೀನ ತಡೆಗಟ್ಟುವ ಕ್ರಮಗಳು:' : 'Long-Term Cultural Prevention:'}
                         </span>
-                        {diagnosis.treatment?.preventive || (lang === 'kn' ? 'ನಿಯಮಿತ ಬೆಳೆ ಪರಿಶೀಲನೆ ಮುಂದುವರಿಸಿ.' : 'Continue routine field sanitation.')}
+                        {displayPreventive || (lang === 'kn' ? 'ನಿಯಮಿತ ಬೆಳೆ ಪರಿಶೀಲನೆ ಮುಂದುವರಿಸಿ.' : 'Continue routine field sanitation.')}
                       </div>
                     )}
                   </div>
@@ -552,7 +574,9 @@ export const CropDiseasePage = () => {
                 {/* Footer Info & Action */}
                 <div className="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-400">
                   <span>
-                    {lang === 'kn' ? 'ರೋಗ ನಿರ್ಣಯ ಮೂಲ:' : 'Diagnosis Engine:'} {diagnosis.diagnosisSource}
+                    {lang === 'kn'
+                      ? 'ರೋಗ ನಿರ್ಣಯ ಮೂಲ: Gemini Vision + OpenCV Spectral CV'
+                      : 'Diagnosis Engine: Gemini Vision + OpenCV Spectral CV'}
                   </span>
                   <button
                     type="button"
@@ -576,92 +600,14 @@ export const CropDiseasePage = () => {
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto leading-relaxed">
                   {lang === 'kn'
-                    ? 'ಎಡಭಾಗದಲ್ಲಿ ರೋಗಪೀಡಿತ ಬೆಳೆಯ ಎಲೆಯ ಫೋಟೋವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಅಥವಾ ಡ್ರ್ಯಾಗ್ & ಡ್ರಾಪ್ ಮಾಡಿ "AI ರೋಗ ಪತ್ತೆ ಚಾಲನೆ ಮಾಡಿ" ಕ್ಲಿಕ್ ಮಾಡಿ.'
-                    : 'Upload or drop a crop leaf photo on the left and select the crop species to run an instant pathology evaluation.'}
+                    ? 'ಎಡಭಾಗದಲ್ಲಿ ರೋಗಪೀಡಿತ ಬೆಳೆಯ ಎಲೆಯ ಫೋಟೋವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ ಮತ್ತು ಬೆಳೆ ಪ್ರಭೇದವನ್ನು ಆಯ್ಕೆ ಮಾಡಿ "AI ರೋಗ ಪತ್ತೆ ಚಾಲನೆ ಮಾಡಿ" ಕ್ಲಿಕ್ ಮಾಡಿ.'
+                    : 'Upload or drop any plant leaf photo on the left and run direct Gemini Vision + OpenCV spectral foliage analysis.'}
                 </p>
               </div>
             )}
 
           </div>
 
-        </div>
-
-        {/* SCAN HISTORY SECTION */}
-        <div className="bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-sm">
-          <div className="flex items-center justify-between mb-6 pb-4 border-b border-slate-100">
-            <div>
-              <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
-                <ShieldCheck className="w-5 h-5 text-farm-600" />
-                <span>{t('recent_scans')}</span>
-              </h2>
-              <p className="text-xs text-slate-500 mt-0.5">
-                {lang === 'kn' ? 'ನಿಮ್ಮ ಖಾತೆಯಲ್ಲಿ ಉಳಿಸಲಾದ ಹಿಂದಿನ ರೋಗ ತಪಾಸಣೆಗಳು' : 'Historical leaf diagnostic records saved to your account'}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={fetchHistory}
-              disabled={loadingHistory}
-              className="text-xs font-bold text-slate-500 hover:text-farm-600 flex items-center gap-1.5 transition-colors"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingHistory ? 'animate-spin' : ''}`} />
-              <span>{lang === 'kn' ? 'ನವೀಕರಿಸಿ' : 'Refresh'}</span>
-            </button>
-          </div>
-
-          {loadingHistory && (
-            <div className="py-8 text-center text-xs text-slate-400 font-semibold">
-              {lang === 'kn' ? 'ಇತಿಹಾಸ ಲೋಡ್ ಆಗುತ್ತಿದೆ...' : 'Loading scan history...'}
-            </div>
-          )}
-
-          {!loadingHistory && history.length === 0 && (
-            <div className="py-8 text-center text-xs text-slate-400 font-semibold">
-              {t('no_scans_yet')}
-            </div>
-          )}
-
-          {!loadingHistory && history.length > 0 && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {history.map((item) => (
-                <div
-                  key={item._id}
-                  onClick={() => setDiagnosis(item)}
-                  className="p-4 rounded-2xl bg-slate-50 hover:bg-amber-50/50 border border-slate-200 hover:border-amber-300 transition-all cursor-pointer group flex gap-3.5 items-center"
-                >
-                  <div className="w-16 h-16 rounded-xl bg-slate-900 shrink-0 overflow-hidden border border-slate-200">
-                    <img
-                      src={item.imageUrl}
-                      alt={item.crop}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform"
-                      onError={(e) => {
-                        e.target.style.display = 'none';
-                      }}
-                    />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between gap-1 mb-1">
-                      <span className="text-xs font-extrabold text-slate-900 truncate">
-                        {item.crop}
-                      </span>
-                      {getSeverityBadge(item.severity, item.isHealthy)}
-                    </div>
-                    <p className="text-xs font-bold text-amber-700 truncate">
-                      {item.diseaseName}
-                    </p>
-                    <p className="text-[10px] text-slate-400 mt-1">
-                      {new Date(item.createdAt).toLocaleDateString(undefined, {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
-                      })}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
         </div>
 
       </div>

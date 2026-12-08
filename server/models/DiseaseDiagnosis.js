@@ -14,6 +14,10 @@ const diseaseDiagnosisSchema = new mongoose.Schema({
     type: String,
     required: true
   },
+  title: {
+    type: String,
+    default: ''
+  },
   pathogen: {
     type: String,
     default: ''
@@ -24,17 +28,26 @@ const diseaseDiagnosisSchema = new mongoose.Schema({
   },
   confidence: {
     type: Number,
-    required: true
+    required: false,
+    default: null
   },
   severity: {
     type: String,
-    enum: ['Healthy', 'Mild', 'Moderate', 'Severe'],
-    default: 'Moderate'
+    enum: ['Healthy', 'Mild', 'Moderate', 'Severe', 'Mild Infection', 'Moderate Infection', 'Severe Infection'],
+    default: 'Moderate Infection'
+  },
+  severityLabel: {
+    type: String,
+    default: 'Moderate Infection'
+  },
+  damagedPercent: {
+    type: Number,
+    default: 0
   },
   metrics: {
-    greenTissuePercent: { type: Number, default: 0 },
     necroticLesionPercent: { type: Number, default: 0 },
-    chlorosisPercent: { type: Number, default: 0 }
+    chlorosisPercent: { type: Number, default: 0 },
+    damagedPercent: { type: Number, default: 0 }
   },
   symptoms: {
     type: String,
@@ -59,7 +72,7 @@ const diseaseDiagnosisSchema = new mongoose.Schema({
   },
   diagnosisSource: {
     type: String,
-    default: 'AgriSense Computer Vision Engine'
+    default: 'Gemini Vision + OpenCV Spectral CV'
   }
 }, { timestamps: true });
 

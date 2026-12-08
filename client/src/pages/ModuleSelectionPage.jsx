@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import {
   Sprout, Bug, ArrowRight, Sparkles, CheckCircle2, ShieldAlert,
-  FileText, CloudSun, TrendingUp, DollarSign, Droplets, Cpu
+  FileText, CloudSun, TrendingUp, DollarSign, Cpu
 } from 'lucide-react';
 
 export const ModuleSelectionPage = () => {
@@ -87,10 +87,6 @@ export const ModuleSelectionPage = () => {
                   <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100">
                     <DollarSign className="w-4 h-4 text-farm-600" />
                     <span>{t('quick_profit')}</span>
-                  </div>
-                  <div className="flex items-center gap-2 p-2 rounded-lg bg-slate-50 border border-slate-100 col-span-2">
-                    <Droplets className="w-4 h-4 text-farm-600" />
-                    <span>{t('quick_irrigation')}</span>
                   </div>
                 </div>
               </div>

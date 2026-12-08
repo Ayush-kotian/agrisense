@@ -154,7 +154,7 @@ export const ProfilePage = () => {
                 >
                   {districts.map(d => (
                     <option key={d.district} value={d.district}>
-                      {translateDistrict(d.district)} ({d.region})
+                      {lang === 'kn' ? translateDistrict(d.district) : (d.displayName || d.district)} ({d.region})
                     </option>
                   ))}
                 </select>

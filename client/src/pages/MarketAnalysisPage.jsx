@@ -5,18 +5,12 @@ import { useAuth } from '../context/AuthContext.jsx';
 import { useLanguage } from '../context/LanguageContext.jsx';
 import { TrendingUp, MapPin, Loader2, Sparkles, AlertCircle, Database, Calendar } from 'lucide-react';
 import { ResponsiveContainer, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
-
-const KARNATAKA_DISTRICTS = [
-  'Chikkaballapura', 'Udupi', 'Kolar', 'Mandya', 'Belagavi', 
-  'Shivamogga', 'Dharwad', 'Kalaburagi', 'Bengaluru Rural', 'Bengaluru Urban',
-  'Tumakuru', 'Mysuru', 'Hassan', 'Chitradurga', 'Davanagere', 'Kodagu',
-  'Dakshina Kannada', 'Uttara Kannada', 'Vijayapura', 'Bagalkot', 'Raichur'
-];
+import { KARNATAKA_DISTRICTS_LIST, DISTRICT_DISPLAY_LABELS, normalizeSupportedDistrict } from '../utils/regionalSoilValidation.js';
 
 export const MarketAnalysisPage = () => {
   const { profile } = useAuth();
   const { lang, t, translateDistrict, translateCrop } = useLanguage();
-  const [district, setDistrict] = useState(profile?.district || 'Chikkaballapura');
+  const [district, setDistrict] = useState(normalizeSupportedDistrict(profile?.district));
   const [selectedCrop, setSelectedCrop] = useState('');
   const [prices, setPrices] = useState([]);
   const [trends, setTrends] = useState(null);
@@ -92,9 +86,9 @@ export const MarketAnalysisPage = () => {
               onChange={(e) => setDistrict(e.target.value)}
               className="text-xs font-bold text-slate-900 bg-transparent outline-none cursor-pointer"
             >
-              {KARNATAKA_DISTRICTS.map(d => (
+              {KARNATAKA_DISTRICTS_LIST.map(d => (
                 <option key={d} value={d}>
-                  {translateDistrict(d)}, {lang === 'kn' ? 'ಕರ್ನಾಟಕ' : 'Karnataka'}
+                  {lang === 'kn' ? translateDistrict(d) : (DISTRICT_DISPLAY_LABELS[d] || d)}, {lang === 'kn' ? 'ಕರ್ನಾಟಕ' : 'Karnataka'}
                 </option>
               ))}
             </select>

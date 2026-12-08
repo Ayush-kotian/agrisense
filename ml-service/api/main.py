@@ -107,12 +107,10 @@ async def predict_disease(request: Request):
 
     try:
         content_type = request.headers.get("content-type", "")
-        crop_hint = request.query_params.get("crop_hint", None)
         image_bytes = None
 
         if "application/json" in content_type:
             data = await request.json()
-            crop_hint = data.get("crop_hint") or crop_hint
             b64_str = data.get("image_base64")
             if b64_str:
                 import base64
@@ -120,7 +118,6 @@ async def predict_disease(request: Request):
                     b64_str = b64_str.split(",")[1]
                 image_bytes = base64.b64decode(b64_str)
         else:
-            # Fallback to reading raw body bytes
             raw_body = await request.body()
             if raw_body and len(raw_body) > 100:
                 image_bytes = raw_body
@@ -128,19 +125,20 @@ async def predict_disease(request: Request):
         if not image_bytes or len(image_bytes) == 0:
             raise HTTPException(status_code=400, detail="Uploaded file is empty.")
 
-        diagnosis = disease_engine.diagnose(image_bytes, crop_hint=crop_hint)
+        spectrum = disease_engine.diagnose(image_bytes)
 
-        if not diagnosis.get("is_plant", True):
-            raise HTTPException(status_code=400, detail=diagnosis.get("error", "Not a plant image"))
+        if not spectrum.get("is_plant", True):
+            raise HTTPException(status_code=400, detail=spectrum.get("error", "Not a plant image"))
 
         return {
             "success": True,
-            "diagnosis": diagnosis
+            "is_plant": True,
+            "spectrum": spectrum
         }
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Disease prediction failed: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Spectral analysis failed: {str(e)}")
 
 if __name__ == "__main__":
     import uvicorn

@@ -48,7 +48,10 @@ export const updateProfile = async (req, res) => {
     }
 
     if (district || state) {
-      const loc = normalizeLocation(district || profile.district, state || profile.state);
+      const loc = normalizeLocation(district || profile.district || 'Chikkaballapura', state || profile.state || 'Karnataka');
+      if (!loc.success) {
+        return res.status(400).json({ message: loc.error });
+      }
       profile.state = loc.state;
       profile.district = loc.district;
       profile.latitude = loc.latitude;

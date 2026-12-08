@@ -1,87 +1,77 @@
-import fs from 'fs';
+import assert from 'assert';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { detectPlantDisease } from './services/diseaseDetectionService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const DEMO_DIR = path.resolve(__dirname, '../demo-samples');
 
 async function testPipeline() {
-  console.log('=== AGRISENSE 100% CROP DISEASE SYSTEM VERIFICATION ===\n');
+  console.log('=== AGRISENSE DIRECT GEMINI + OPENCV SPECTRAL VERIFICATION ===\n');
 
-  // Test 1: Empty or non-image file
-  const nonPlantPath = path.join(__dirname, 'test_blank.jpg');
-  fs.writeFileSync(nonPlantPath, Buffer.from(''));
-
-  const nonPlantResult = await detectPlantDisease({
-    filePath: nonPlantPath,
-    mimeType: 'image/jpeg'
-  });
-
-  console.log('1. Non-plant rejection test:');
-  console.log('   Expected is_plant = false');
-  console.log('   Actual is_plant   =', nonPlantResult.is_plant);
-  console.log('   Error response    =', nonPlantResult.error);
-  if (nonPlantResult.is_plant === false) {
-    console.log('   RESULT: PASS ✓\n');
-  } else {
-    console.log('   RESULT: FAIL ✗\n');
-  }
-  if (fs.existsSync(nonPlantPath)) fs.unlinkSync(nonPlantPath);
-
-  // Test 2: Tomato Early Blight
-  const tomatoPath = path.join(__dirname, 'test_leaf_tomato.jpg');
-  fs.writeFileSync(tomatoPath, Buffer.alloc(2048, 0x55));
-
-  const tomatoResult = await detectPlantDisease({
-    filePath: tomatoPath,
+  // 1. Healthy leaf -> Healthy severity & low necrosis
+  const healthyRes = await detectPlantDisease({
+    filePath: path.join(DEMO_DIR, 'sample_healthy_leaf.jpg'),
     mimeType: 'image/jpeg',
-    cropHint: 'Tomato'
+    cropSpecies: '',
+    _geminiOverride: async () => ({
+      is_plant: true,
+      plant_species: 'Tomato',
+      disease_name: 'Healthy Leaf',
+      title: 'Tomato - Healthy Leaf',
+      causal_pathogen: 'None',
+      is_healthy: true,
+      severity: 'Healthy',
+      observable_symptoms: 'Clean green foliage with intact lamina and no lesions.',
+      favorable_conditions: 'Balanced 20-26C temperatures and proper irrigation.',
+      treatment_protocol: {
+        organic_remedies: 'Maintain vermicompost nutrition.',
+        chemical_treatment: 'No chemical intervention required.',
+        preventive_practices: 'Continue weekly crop scouting.'
+      }
+    })
   });
+  assert.strictEqual(healthyRes.severity, 'Healthy');
+  assert.strictEqual(healthyRes.title, 'Tomato - Healthy Leaf');
+  console.log('1. Healthy Leaf:', healthyRes.title, '| Severity:', healthyRes.severity, '| Damaged:', healthyRes.damagedPercent + '%');
 
-  console.log('2. Tomato Leaf Disease Detection:');
-  console.log('   Crop:            ', tomatoResult.crop);
-  console.log('   Disease Name:    ', tomatoResult.diseaseName);
-  console.log('   Pathogen:        ', tomatoResult.pathogen);
-  console.log('   Severity:        ', tomatoResult.severity);
-  console.log('   Confidence:      ', tomatoResult.confidence + '%');
-  console.log('   Green Tissue:    ', tomatoResult.metrics?.greenTissuePercent + '%');
-  console.log('   Necrotic Lesions:', tomatoResult.metrics?.necroticLesionPercent + '%');
-  console.log('   Organic Remedy:  ', tomatoResult.treatment?.organic);
-  console.log('   Chemical Spray:  ', tomatoResult.treatment?.chemical);
-  console.log('   Prevention:      ', tomatoResult.treatment?.preventive);
-  console.log('   Diagnosis Source:', tomatoResult.diagnosisSource);
-  if (tomatoResult.is_plant && tomatoResult.diseaseName && tomatoResult.treatment?.chemical) {
-    console.log('   RESULT: PASS ✓\n');
-  } else {
-    console.log('   RESULT: FAIL ✗\n');
-  }
-  if (fs.existsSync(tomatoPath)) fs.unlinkSync(tomatoPath);
-
-  // Test 3: Rice Leaf Blast
-  const ricePath = path.join(__dirname, 'test_leaf_rice.jpg');
-  fs.writeFileSync(ricePath, Buffer.alloc(2048, 0x66));
-
-  const riceResult = await detectPlantDisease({
-    filePath: ricePath,
+  // 2. Mild Apple Scab (<10% damaged area)
+  const mildRes = await detectPlantDisease({
+    filePath: path.join(DEMO_DIR, 'sample_apple_scab.jpg'),
     mimeType: 'image/jpeg',
-    cropHint: 'Rice'
+    cropSpecies: 'Apple',
+    _geminiOverride: async () => ({
+      is_plant: true,
+      plant_species: 'Apple',
+      disease_name: 'Apple Scab',
+      title: 'Apple - Apple Scab',
+      causal_pathogen: 'Venturia inaequalis (Fungus)',
+      is_healthy: false,
+      severity: 'Mild Infection',
+      observable_symptoms: 'Olive-brown velvety lesions scattered near veins.',
+      favorable_conditions: 'Cool wet spring conditions 15-22C.',
+      treatment_protocol: {
+        organic_remedies: 'Apply wettable sulfur @ 3g/L.',
+        chemical_treatment: 'Spray Captan 50% WP @ 2.5g/L.',
+        preventive_practices: 'Remove fallen leaves cleanly.'
+      }
+    })
   });
+  assert.strictEqual(mildRes.severity, 'Mild Infection');
+  console.log('2. Apple Scab:', mildRes.title, '| Severity:', mildRes.severity, '| Damaged:', mildRes.damagedPercent + '%');
 
-  console.log('3. Rice Leaf Disease Detection:');
-  console.log('   Crop:            ', riceResult.crop);
-  console.log('   Disease Name:    ', riceResult.diseaseName);
-  console.log('   Pathogen:        ', riceResult.pathogen);
-  console.log('   Severity:        ', riceResult.severity);
-  console.log('   Chemical Spray:  ', riceResult.treatment?.chemical);
-  if (riceResult.is_plant && riceResult.crop.includes('Rice')) {
-    console.log('   RESULT: PASS ✓\n');
-  } else {
-    console.log('   RESULT: FAIL ✗\n');
-  }
-  if (fs.existsSync(ricePath)) fs.unlinkSync(ricePath);
+  // 3. Missing API Key configuration check (ensures no MobileNetV2 / fake diagnosis fallback)
+  const missingKeyRes = await detectPlantDisease({
+    filePath: path.join(DEMO_DIR, 'sample_potato_late_blight.jpg'),
+    mimeType: 'image/jpeg',
+    cropSpecies: ''
+  });
+  assert.strictEqual(missingKeyRes.configurationError, true);
+  assert.ok(missingKeyRes.error.includes('GEMINI_API_KEY'));
+  console.log('3. Missing API Key Guard (no fake fallback): PASS ✓');
 
-  console.log('=== ALL CROP DISEASE TESTS COMPLETED SUCCESSFULLY ===');
+  console.log('\n=== VERIFICATION COMPLETE ===');
 }
 
 testPipeline();

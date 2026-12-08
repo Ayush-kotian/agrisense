@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import fs from 'fs';
 import { extractTextFromPdf, validateAndParseSoilText } from './pdfSoilParser.js';
+import { extractTextFromImageOcr, extractTextFromPdfWithOcr } from './localOcrService.js';
 
 const CANONICAL_KEY_MAP = {
   nitrogen: 'nitrogen', n: 'nitrogen', N: 'nitrogen', Nitrogen: 'nitrogen', 'available nitrogen': 'nitrogen', 'available n': 'nitrogen', 'total nitrogen': 'nitrogen',
@@ -69,7 +70,7 @@ export const extractSoilReportData = async (filePath, mimeType) => {
 
   // 1. Try Gemini Multimodal AI when an API key is provided
   if (apiKey && apiKey !== 'your_gemini_api_key_here') {
-    const modelsToTry = ['gemini-1.5-flash', 'gemini-2.0-flash', 'gemini-1.5-pro'];
+    const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
 
     for (const modelName of modelsToTry) {
       try {
@@ -165,10 +166,20 @@ Return valid JSON in this exact structure:
     }
   }
 
-  // 2. Native PDF Document Parser (for PDF uploads without API key or when API is offline)
-  if (mimeType === 'application/pdf' || filePath.toLowerCase().endsWith('.pdf')) {
+  // 2. Native PDF Document Parser (+ Scanned PDF OCR fallback)
+  const lowerPath = filePath.toLowerCase();
+  if (mimeType === 'application/pdf' || lowerPath.endsWith('.pdf')) {
     console.log('[Soil Extractor] Running AgriSense Native PDF Stream Parser.');
-    const pdfText = extractTextFromPdf(filePath);
+    let pdfText = extractTextFromPdf(filePath);
+    let extractionSource = 'AgriSense Native Soil Report Engine';
+
+    // If PDF has no text layer (scanned/image PDF), run Local OCR on rendered PDF pages
+    if (!pdfText || pdfText.trim().length < 20) {
+      console.log('[Soil Extractor] No selectable text in PDF; running Local OCR on PDF pages.');
+      pdfText = await extractTextFromPdfWithOcr(filePath);
+      extractionSource = 'AgriSense Scanned PDF OCR Engine';
+    }
+
     const parseResult = validateAndParseSoilText(pdfText);
 
     if (!parseResult.isValid) {
@@ -181,15 +192,41 @@ Return valid JSON in this exact structure:
     const sanitized = sanitizeExtractedData(parseResult.parameters);
     return {
       isValid: true,
-      source: 'AgriSense Native Soil Report Engine',
-      data: sanitized
+      source: extractionSource,
+      data: sanitized,
+      reportWeather: parseResult.reportWeather || {}
     };
   }
 
-  // 3. Image file uploaded but no Gemini API key configured
+  // 3. Local Image OCR Engine (JPG, PNG, WEBP, BMP, TIFF)
+  const isImageFile =
+    (mimeType && mimeType.startsWith('image/')) ||
+    /\.(jpg|jpeg|png|webp|bmp|tif|tiff)$/i.test(lowerPath);
+
+  if (isImageFile) {
+    console.log('[Soil Extractor] Running AgriSense Local Vision OCR Engine on soil report image.');
+    const ocrText = await extractTextFromImageOcr(filePath);
+    const parseResult = validateAndParseSoilText(ocrText);
+
+    if (!parseResult.isValid) {
+      return {
+        isValid: false,
+        reason: parseResult.reason || 'Could not extract verifiable soil test values from the uploaded image. Please upload a clear, well-lit photo of a soil laboratory report.'
+      };
+    }
+
+    const sanitized = sanitizeExtractedData(parseResult.parameters);
+    return {
+      isValid: true,
+      source: 'AgriSense Local Vision OCR Engine',
+      data: sanitized,
+      reportWeather: parseResult.reportWeather || {}
+    };
+  }
+
   return {
     isValid: false,
-    reason: 'Image OCR requires a valid GEMINI_API_KEY in server/.env. For offline analysis, please upload a text-based PDF soil test report or enter parameters manually.'
+    reason: 'Unsupported soil report file format. Please upload a clear PDF, JPG, PNG, or WEBP soil laboratory test report.'
   };
 };
 

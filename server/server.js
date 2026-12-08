@@ -13,10 +13,10 @@ import cropRoutes from './routes/cropRoutes.js';
 import weatherRoutes from './routes/weatherRoutes.js';
 import marketRoutes from './routes/marketRoutes.js';
 import profitRoutes from './routes/profitRoutes.js';
-import irrigationRoutes from './routes/irrigationRoutes.js';
 import historyRoutes from './routes/historyRoutes.js';
 import locationRoutes from './routes/locationRoutes.js';
 import diseaseRoutes from './routes/diseaseRoutes.js';
+import voiceRoutes from './routes/voiceRoutes.js';
 
 dotenv.config();
 
@@ -53,12 +53,12 @@ app.use('/api/crop', cropRoutes);
 app.use('/api/weather', weatherRoutes);
 app.use('/api/market', marketRoutes);
 app.use('/api/profit', profitRoutes);
-app.use('/api/irrigation', irrigationRoutes);
 app.use('/api/history', historyRoutes);
 app.use('/api/location', locationRoutes);
 app.use('/api/disease', diseaseRoutes);
 app.use('/api/pest-detection', diseaseRoutes);
 app.use('/api/pest', diseaseRoutes);
+app.use('/api/voice', voiceRoutes);
 
 // Error Handling Middleware
 app.use(errorHandler);

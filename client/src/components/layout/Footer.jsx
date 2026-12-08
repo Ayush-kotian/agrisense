@@ -24,7 +24,6 @@ export const Footer = () => {
               <li><span className="hover:text-white transition-colors">Crop Recommendation ML</span></li>
               <li><span className="hover:text-white transition-colors">Explainable AI (XAI)</span></li>
               <li><span className="hover:text-white transition-colors">Market & Profit Analysis</span></li>
-              <li><span className="hover:text-white transition-colors">Smart Irrigation</span></li>
             </ul>
           </div>
           <div>

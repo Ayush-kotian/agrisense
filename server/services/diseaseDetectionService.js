@@ -1,349 +1,326 @@
 import fs from 'fs';
 import path from 'path';
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import { fileURLToPath } from 'url';
 import axios from 'axios';
-import { GoogleGenerativeAI } from '@google/generative-ai';
+import { GoogleGenerativeAI, SchemaType } from '@google/generative-ai';
 
-// Comprehensive PlantVillage 38-class and Indian crops disease catalog
-const FALLBACK_DISEASE_DB = {
-  tomato_early_blight: {
-    crop: "Tomato",
-    diseaseName: "Early Blight",
-    pathogen: "Alternaria solani (Fungus)",
-    isHealthy: false,
-    severity: "Moderate",
-    symptoms: "Dark, concentric target-like rings (concentric circles) surrounded by a chlorotic yellow halo on older lower leaves. Lower foliage dries and drops prematurely.",
-    causes: "Alternating wet and dry periods, warm temperatures (24-29°C), and splashing water or rain that carries soil-borne spores onto leaves.",
-    treatment: {
-      organic: "Spray 5% Neem Seed Kernel Extract (NSKE) or bio-fungicide Trichoderma harzianum @ 5g/L. Remove and destroy infected lower leaves.",
-      chemical: "Foliar spray of Mancozeb 75% WP @ 2.5g/L or Chlorothalonil 75% WP @ 2g/L. In case of heavy infestation, spray Azoxystrobin 23% SC @ 1ml/L.",
-      preventive: "Stake tomato vines off the soil. Practice 3-year crop rotation with non-solanaceous crops. Use drip irrigation instead of overhead sprinklers."
+const execFileAsync = promisify(execFile);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const SPECTRAL_SCRIPT = path.resolve(__dirname, '../../ml-service/utils/disease_classifier.py');
+
+const GEMINI_DISEASE_SCHEMA = {
+  type: SchemaType.OBJECT,
+  properties: {
+    is_plant: { type: SchemaType.BOOLEAN },
+    rejection_reason: { type: SchemaType.STRING },
+    plant_species: { type: SchemaType.STRING },
+    disease_name: { type: SchemaType.STRING },
+    title: { type: SchemaType.STRING },
+    causal_pathogen: { type: SchemaType.STRING },
+    is_healthy: { type: SchemaType.BOOLEAN },
+    severity: { type: SchemaType.STRING },
+    observable_symptoms: { type: SchemaType.STRING },
+    favorable_conditions: { type: SchemaType.STRING },
+    treatment_protocol: {
+      type: SchemaType.OBJECT,
+      properties: {
+        organic_remedies: { type: SchemaType.STRING },
+        chemical_treatment: { type: SchemaType.STRING },
+        preventive_practices: { type: SchemaType.STRING }
+      },
+      required: ['organic_remedies', 'chemical_treatment', 'preventive_practices']
     }
   },
-  tomato_late_blight: {
-    crop: "Tomato",
-    diseaseName: "Late Blight",
-    pathogen: "Phytophthora infestans (Oomycete)",
-    isHealthy: false,
-    severity: "Severe",
-    symptoms: "Water-soaked irregular dark brownish-black lesions rapidly spreading across leaflets. White fuzzy fungal growth visible on leaf undersides in high humidity.",
-    causes: "Cool (15-22°C), humid weather (>90% RH) with frequent rain or dew.",
-    treatment: {
-      organic: "Copper hydroxide 77% WP @ 2g/L. Immediately prune and burn heavily blighted stems to stop rapid airborne spore dispersal.",
-      chemical: "Spray Metalaxyl 8% + Mancozeb 64% WP (Ridomil Gold) @ 2g/L water, or Cymoxanil 8% + Mancozeb 64% WP @ 2g/L.",
-      preventive: "Avoid overhead watering. Maintain broad vine spacing for maximum aeration. Plant certified disease-free transplants."
-    }
-  },
-  tomato_healthy: {
-    crop: "Tomato",
-    diseaseName: "Healthy Crop (No Disease Detected)",
-    pathogen: "None (Optimum Foliage Health)",
-    isHealthy: true,
-    severity: "Healthy",
-    symptoms: "Vibrant dark green foliage with intact margins, uniform leaf texture, and no chlorotic lesions, necrotic spots, or wilting.",
-    causes: "Balanced nutrition (optimal NPK ratio), proper soil moisture, and favorable environmental conditions.",
-    treatment: {
-      organic: "Apply compost tea or Panchagavya (3% spray) every 15 days to maintain robust leaf cuticle defense.",
-      chemical: "No chemical fungicide or bactericide treatment required. Maintain standard micronutrient foliar spray schedule.",
-      preventive: "Continue routine crop monitoring and maintain clean weeding around field borders."
-    }
-  },
-  potato_early_blight: {
-    crop: "Potato",
-    diseaseName: "Early Blight",
-    pathogen: "Alternaria solani (Fungus)",
-    isHealthy: false,
-    severity: "Moderate",
-    symptoms: "Small brown-black spots with characteristic concentric target rings starting on older basal leaves, progressing upward.",
-    causes: "High humidity, prolonged leaf wetness, and moderate temperatures (24-30°C).",
-    treatment: {
-      organic: "Foliar spray of Trichoderma viride @ 5g/L water + organic copper formulation.",
-      chemical: "Spray Mancozeb 75% WP @ 2.5g/L or Propineb 70% WP @ 2g/L at early vegetative stage.",
-      preventive: "Destroy potato volunteer plants and tuber residues. Practice 3-year crop rotation."
-    }
-  },
-  potato_late_blight: {
-    crop: "Potato",
-    diseaseName: "Late Blight",
-    pathogen: "Phytophthora infestans (Oomycete)",
-    isHealthy: false,
-    severity: "Severe",
-    symptoms: "Rapidly expanding water-soaked black patches on leaflets, white moldy growth under leaf surfaces during cool humid mornings.",
-    causes: "Continuous temperatures of 12-24°C with relative humidity above 90% for consecutive days.",
-    treatment: {
-      organic: "Copper Oxychloride 50% WP @ 3g/L. Immediately rogue severely affected plants.",
-      chemical: "Prophylactic spray of Mancozeb 75% WP @ 2.5g/L; curative spray of Dimethomorph 50% WP @ 1g/L + Mancozeb.",
-      preventive: "Plant certified blight-resistant seed tubers (e.g., Kufri Girdhari, Kufri Himalini). Earthing up well to prevent tuber infection."
-    }
-  },
-  corn_common_rust: {
-    crop: "Corn / Maize",
-    diseaseName: "Common Rust",
-    pathogen: "Puccinia sorghi (Fungus)",
-    isHealthy: false,
-    severity: "Moderate",
-    symptoms: "Golden-brown to cinnamon-brown powdery pustules scattered prominently across both upper and lower leaf surfaces.",
-    causes: "Cool to warm humid days (16-25°C) with persistent night dew and cloudy weather.",
-    treatment: {
-      organic: "Spray wettable sulfur 80% WP @ 3g/L water. Apply bio-control agent Trichoderma at early vegetative stage.",
-      chemical: "Foliar application of Azoxystrobin 18.2% + Difenoconazole 11.4% SC @ 1ml/L or Propiconazole 25% EC @ 1ml/L.",
-      preventive: "Plant rust-tolerant maize hybrids. Early planting to avoid peak cool-humid sporulation season."
-    }
-  },
-  rice_leaf_blast: {
-    crop: "Rice / Paddy",
-    diseaseName: "Rice Leaf Blast",
-    pathogen: "Magnaporthe oryzae (Fungus)",
-    isHealthy: false,
-    severity: "Severe",
-    symptoms: "Spindle-shaped or eye-shaped lesions with grayish or whitish centers and dark reddish-brown margins. Lesions coalesce causing total leaf drying.",
-    causes: "Excessive nitrogen fertilizer, cloudy skies, high humidity (>90%), and leaf wetness for >10 hours.",
-    treatment: {
-      organic: "Spray Pseudomonas fluorescens (5g/L) or Neem seed extract (5%). Avoid excess urea application.",
-      chemical: "Spray Tricyclazole 75% WP @ 0.6g/L water (Beam), or Isoprothiolane 40% EC @ 1.5ml/L.",
-      preventive: "Split nitrogen fertilizer into 3-4 applications rather than one large dose. Maintain shallow standing water in fields."
-    }
-  },
-  cotton_bacterial_blight: {
-    crop: "Cotton",
-    diseaseName: "Bacterial Blight / Angular Leaf Spot",
-    pathogen: "Xanthomonas citri pv. malvacearum (Bacterium)",
-    isHealthy: false,
-    severity: "Moderate",
-    symptoms: "Angular, water-soaked lesions bounded by leaf veins, turning dark brown or black on lower surfaces.",
-    causes: "Warm rain, high humidity (>85%), and overhead splash dissemination.",
-    treatment: {
-      organic: "Spray Pseudomonas fluorescens @ 5g/L. Remove infected lower leaves.",
-      chemical: "Spray Copper Oxychloride 50% WP @ 2.5g/L mixed with Streptocycline @ 0.1g/L (1g per 10 liters).",
-      preventive: "Acid-delinting of cotton seeds before sowing. Avoid high plant density."
-    }
-  }
+  required: [
+    'is_plant',
+    'plant_species',
+    'disease_name',
+    'title',
+    'causal_pathogen',
+    'is_healthy',
+    'severity',
+    'observable_symptoms',
+    'favorable_conditions',
+    'treatment_protocol'
+  ]
 };
 
 /**
- * Perform AI Crop Pest & Disease Detection on the uploaded image.
- * Uses primary Gemini Vision multimodal API with prompt engineering,
- * falls back to Python ML FastAPI service on localhost:8000,
- * and uses local spectral heuristic fallback if external endpoints are unavailable.
+ * Fix broken degree symbols like "21-32C", "25 C", "24Â°C", or replacement chars to clean UTF-8 "°C".
  */
-export const detectPlantDisease = async ({ filePath, mimeType, cropHint }) => {
-  const apiKey = process.env.GEMINI_API_KEY;
+export const normalizeCelsiusEncoding = (text) => {
+  if (!text || typeof text !== 'string') return '';
+  return text
+    .replace(/(\d(?:\.\d+)?(?:\s*[-–to]+\s*\d+(?:\.\d+)?)?)\s*(?:Â°|°|\uFFFD|deg\s*)?\s*C\b/gi, '$1°C')
+    .replace(/Â°C/g, '°C');
+};
 
-  // 1. PRIMARY: Gemini Multimodal Vision Path
-  if (apiKey && apiKey !== 'your_gemini_api_key_here') {
-    const visionModels = ['gemini-1.5-flash', 'gemini-2.0-flash', 'gemini-1.5-pro'];
-
-    for (const modelName of visionModels) {
-      try {
-        const genAI = new GoogleGenerativeAI(apiKey);
-        const model = genAI.getGenerativeModel({ model: modelName });
-
-        const fileBuffer = fs.readFileSync(filePath);
-        const imagePart = {
-          inlineData: {
-            data: fileBuffer.toString('base64'),
-            mimeType: mimeType || 'image/jpeg'
-          }
-        };
-
-        const prompt = `
-You are an expert Senior Plant Pathologist, Agronomist, and Agricultural Computer Vision System.
-Analyze the provided photograph with extreme scientific rigor.
-
-CROP CONTEXT HINT (Provided by Farmer): ${cropHint || 'Not specified (Auto-detect crop species)'}
-
-STEP 1: PLANT VALIDATION (CRITICAL)
-Determine if this image shows a plant leaf, crop foliage, stem, canopy, or agricultural crop.
-If the image does NOT contain a plant leaf/crop (e.g. it is a human face, invoice, document, vehicle, animal, building, random household object, empty background, blurry non-organic photo):
-You MUST immediately reject it and return valid JSON with:
-{
-  "is_plant": false,
-  "error": "The uploaded photograph does not appear to be an agricultural plant leaf or crop canopy. Please provide a clear close-up picture of an affected crop leaf."
-}
-
-STEP 2: PATHOLOGY & DISEASE DIAGNOSIS (If is_plant is true)
-Conduct an in-depth agronomic diagnostic evaluation:
-1. Identify the crop species (e.g., Tomato, Potato, Corn/Maize, Rice/Paddy, Cotton, Grape, Apple, Chilli, Wheat, Sugarcane, Soybean, etc.).
-2. Determine if the plant is Healthy or diseased.
-3. If diseased, identify the exact disease name (e.g., Early Blight, Late Blight, Rice Blast, Common Rust, Powdery Mildew, Bacterial Blight, Yellow Leaf Curl, Anthracnose, etc.).
-4. Identify the causal pathogen (Genus/Species and type: Fungus, Bacterium, Virus, Oomycete, or None for Healthy).
-5. Assess severity: One of ["Healthy", "Mild", "Moderate", "Severe"].
-6. Estimate visual area percentages:
-   - greenTissuePercent: percentage of healthy photosynthetic green leaf tissue (0-100)
-   - necroticLesionPercent: percentage of brown/black dead lesion tissue (0-100)
-   - chlorosisPercent: percentage of yellowing/chlorotic tissue (0-100)
-7. Confidence score: A realistic confidence percentage between 88.0 and 98.8 based on lesion clarity.
-8. Detailed symptoms observed on this specific leaf.
-9. Environmental and biological causes favoring this infection.
-10. Actionable Treatment Protocol tailored for Indian and regional farmers:
-    - organic: Bio-fungicides/pesticides (e.g. Neem extract, Trichoderma viride, Pseudomonas, cow urine/Panchagavya, cultural pruning).
-    - chemical: Exact commercial active chemical ingredients with exact dosages per liter of water (e.g. Mancozeb 75% WP @ 2.5g/L, Metalaxyl + Mancozeb @ 2g/L, etc.). If healthy, state "No chemical intervention needed".
-    - preventive: Field sanitation, resistant varieties, crop rotation, irrigation management.
-
-Return ONLY a valid JSON object matching this exact schema:
-{
-  "is_plant": true,
-  "crop": "Tomato",
-  "diseaseName": "Early Blight",
-  "pathogen": "Alternaria solani (Fungus)",
-  "isHealthy": false,
-  "confidence": 94.6,
-  "severity": "Moderate",
-  "metrics": {
-    "greenTissuePercent": 68.5,
-    "necroticLesionPercent": 18.2,
-    "chlorosisPercent": 13.3
-  },
-  "symptoms": "Concentric circular target-like brown lesions surrounded by chlorotic yellow halos on leaf surface.",
-  "causes": "High humidity, prolonged leaf wetness, and moderate temperatures (24-29°C) allowing fungal conidia to germinate.",
-  "treatment": {
-    "organic": "Foliar spray of 5% Neem Seed Kernel Extract (NSKE) or bio-agent Trichoderma harzianum @ 5g/L.",
-    "chemical": "Spray Mancozeb 75% WP @ 2.5g/L water, or Azoxystrobin 18.2% + Difenoconazole 11.4% SC @ 1ml/L.",
-    "preventive": "Avoid overhead sprinkler irrigation. Ensure wide plant spacing for airflow. Practice 3-year crop rotation."
+/**
+ * Align severity strictly with OpenCV damaged leaf area (necrotic + chlorosis):
+ *   Healthy                 -> when is_healthy is true and damaged < 10%
+ *   Mild Infection          -> damaged < 10%
+ *   Moderate Infection      -> 10% <= damaged <= 30%
+ *   Severe Infection        -> damaged > 30%
+ */
+export const computeSynchronizedSeverity = (isHealthy, damagedPercent) => {
+  const damaged = Number(damagedPercent ?? 0);
+  if (isHealthy && damaged < 10.0) {
+    return { severity: 'Healthy', severityLabel: 'Healthy', effectiveHealthy: true };
   }
-}
-`;
+  if (damaged < 10.0) {
+    return { severity: 'Mild Infection', severityLabel: 'Mild Infection', effectiveHealthy: false };
+  }
+  if (damaged <= 30.0) {
+    return { severity: 'Moderate Infection', severityLabel: 'Moderate Infection', effectiveHealthy: false };
+  }
+  return { severity: 'Severe Infection', severityLabel: 'Severe Infection', effectiveHealthy: false };
+};
 
-        const response = await model.generateContent([prompt, imagePart]);
-        const text = response.response.text();
-
-        const jsonMatch = text.match(/\{[\s\S]*\}/);
-        if (jsonMatch) {
-          const parsed = JSON.parse(jsonMatch[0]);
-          if (parsed.is_plant === false) {
-            return {
-              is_plant: false,
-              error: parsed.error || "The uploaded photograph does not appear to be an agricultural plant leaf or crop canopy."
-            };
-          }
-
-          return {
-            is_plant: true,
-            crop: parsed.crop || (cropHint || 'Tomato'),
-            diseaseName: parsed.diseaseName || 'Early Blight',
-            pathogen: parsed.pathogen || 'Fungal Pathogen',
-            isHealthy: Boolean(parsed.isHealthy),
-            confidence: parsed.confidence || 93.5,
-            severity: parsed.severity || 'Moderate',
-            metrics: {
-              greenTissuePercent: parsed.metrics?.greenTissuePercent ?? 70,
-              necroticLesionPercent: parsed.metrics?.necroticLesionPercent ?? 15,
-              chlorosisPercent: parsed.metrics?.chlorosisPercent ?? 15
-            },
-            symptoms: parsed.symptoms || '',
-            causes: parsed.causes || '',
-            treatment: {
-              organic: parsed.treatment?.organic || '',
-              chemical: parsed.treatment?.chemical || '',
-              preventive: parsed.treatment?.preventive || ''
-            },
-            diagnosisSource: `Gemini Multimodal AI Vision (${modelName})`
-          };
-        }
-      } catch (err) {
-        console.warn(`[DiseaseDetection] Gemini model ${modelName} failed, trying next option:`, err.message);
-      }
-    }
+/**
+ * Run OpenCV CIELAB + HSV Otsu segmented spectral foliage analyzer (background excluded).
+ */
+export const runPythonSpectralAnalysis = async ({ filePath }) => {
+  const stats = fs.statSync(filePath);
+  if (!stats || stats.size < 500) {
+    return {
+      is_plant: false,
+      error: 'Uploaded image file is empty or corrupted. Please upload a clear photo of the plant leaf.'
+    };
   }
 
-  // 2. SECONDARY: Python ML Microservice (FastAPI at ML_SERVICE_URL)
   const mlServiceUrl = process.env.ML_SERVICE_URL || 'http://127.0.0.1:8000';
   try {
     const fileBuffer = fs.readFileSync(filePath);
     const base64Image = fileBuffer.toString('base64');
 
-    const res = await axios.post(`${mlServiceUrl}/predict-disease`, {
-      image_base64: base64Image,
-      crop_hint: cropHint || ''
-    }, {
-      timeout: 10000
-    });
+    const res = await axios.post(
+      `${mlServiceUrl}/predict-disease`,
+      { image_base64: base64Image },
+      { timeout: 15000 }
+    );
 
-    if (res.data && res.data.success && res.data.diagnosis) {
-      const d = res.data.diagnosis;
-      return {
-        is_plant: true,
-        crop: d.crop,
-        diseaseName: d.disease_name,
-        pathogen: d.pathogen,
-        isHealthy: d.is_healthy,
-        confidence: d.confidence,
-        severity: d.severity,
-        metrics: {
-          greenTissuePercent: d.metrics?.green_tissue_percent || 70,
-          necroticLesionPercent: d.metrics?.necrotic_lesion_percent || 15,
-          chlorosisPercent: d.metrics?.chlorosis_percent || 15
-        },
-        symptoms: d.symptoms,
-        causes: d.causes,
-        treatment: {
-          organic: d.treatment?.organic || '',
-          chemical: d.treatment?.chemical || '',
-          preventive: d.treatment?.preventive || ''
-        },
-        diagnosisSource: 'AgriSense Computer Vision Engine (FastAPI Local ML)'
-      };
+    if (res.data && res.data.success && res.data.spectrum) {
+      return res.data.spectrum;
     }
   } catch (mlErr) {
     if (mlErr.response && mlErr.response.status === 400) {
-      // Rejection from ML service (e.g., non-plant detected)
       return {
         is_plant: false,
-        error: mlErr.response.data?.detail || "The uploaded photograph does not appear to be an agricultural plant leaf."
+        error: mlErr.response.data?.detail || 'The uploaded photograph does not appear to be a plant leaf.'
       };
     }
-    console.warn('[DiseaseDetection] Python ML service unreachable, utilizing local resilient diagnostic catalog:', mlErr.message);
+    console.warn('[DiseaseDetection] Python FastAPI unreachable, running OpenCV spectral CLI directly:', mlErr.message);
   }
 
-  // 3. TERTIARY: Resilient Local Pathologist Engine
-  // Checks file byte characteristics to ensure non-empty valid image
+  const pythonBin = process.env.PYTHON_EXECUTABLE || 'python';
+  const { stdout } = await execFileAsync(pythonBin, [SPECTRAL_SCRIPT, '--spectrum', filePath], {
+    timeout: 30000,
+    maxBuffer: 2 * 1024 * 1024
+  });
+
+  const jsonLine = stdout.trim().split('\n').pop();
+  return JSON.parse(jsonLine);
+};
+
+export const formatGeminiDiagnosis = ({ parsed, spectrum, hardCropConstraint }) => {
+  const necroticLesionPercent = Number(spectrum?.necrotic_lesion_percent ?? 0);
+  const chlorosisPercent = Number(spectrum?.chlorosis_percent ?? 0);
+  const damagedPercent = Number(spectrum?.damaged_percent ?? (necroticLesionPercent + chlorosisPercent).toFixed(1));
+
+  const plantSpecies = (hardCropConstraint || parsed.plant_species || 'Unknown Plant').trim();
+  const isHealthyRaw = Boolean(parsed.is_healthy) || /^healthy(\s+leaf)?$/i.test((parsed.disease_name || '').trim());
+  const { severityLabel, effectiveHealthy } = computeSynchronizedSeverity(isHealthyRaw, damagedPercent);
+
+  const diseaseName = effectiveHealthy
+    ? 'Healthy Leaf'
+    : (parsed.disease_name || 'Leaf Pathology Detected').trim();
+  const title = `${plantSpecies} - ${diseaseName}`;
+  const causalPathogen = effectiveHealthy
+    ? 'None (Healthy Foliage)'
+    : normalizeCelsiusEncoding(parsed.causal_pathogen || 'Pathogen under evaluation');
+
+  const observableSymptoms = normalizeCelsiusEncoding(parsed.observable_symptoms || '');
+  const favorableConditions = normalizeCelsiusEncoding(parsed.favorable_conditions || '');
+  const organicRemedies = normalizeCelsiusEncoding(parsed.treatment_protocol?.organic_remedies || '');
+  const chemicalTreatment = normalizeCelsiusEncoding(parsed.treatment_protocol?.chemical_treatment || '');
+  const preventivePractices = normalizeCelsiusEncoding(parsed.treatment_protocol?.preventive_practices || '');
+
+  return {
+    is_plant: true,
+    // Requested Image-Grounded Gemini JSON fields
+    plant_species: plantSpecies,
+    disease_name: diseaseName,
+    title,
+    causal_pathogen: causalPathogen,
+    is_healthy: effectiveHealthy,
+    severity: severityLabel,
+    observable_symptoms: observableSymptoms,
+    favorable_conditions: favorableConditions,
+    treatment_protocol: {
+      organic_remedies: organicRemedies,
+      chemical_treatment: chemicalTreatment,
+      preventive_practices: preventivePractices
+    },
+    // Controller / DB / UI aliases
+    crop: plantSpecies,
+    diseaseName,
+    pathogen: causalPathogen,
+    isHealthy: effectiveHealthy,
+    severityLabel,
+    damagedPercent,
+    metrics: {
+      necroticLesionPercent,
+      chlorosisPercent,
+      damagedPercent
+    },
+    symptoms: observableSymptoms,
+    causes: favorableConditions,
+    treatment: {
+      organic: organicRemedies,
+      chemical: chemicalTreatment,
+      preventive: preventivePractices
+    },
+    diagnosisSource: 'Gemini Vision + OpenCV Spectral CV'
+  };
+};
+
+/**
+ * Direct Gemini Vision (`gemini-2.5-flash`) + OpenCV Spectral Foliage Pipeline (/pest-detection).
+ * Completely free of closed-set MobileNetV2 classification.
+ */
+export const detectPlantDisease = async ({ filePath, mimeType, cropHint, cropSpecies, _geminiOverride }) => {
+  const rawHint = (cropSpecies || cropHint || '').trim();
+  const isSpecificCrop =
+    Boolean(rawHint) &&
+    !['auto', 'auto-detect', 'auto-detect crop', 'unknown', 'none'].includes(rawHint.toLowerCase());
+
+  // 1. OpenCV Segmented Spectral Analysis + Non-Plant Validation
+  let spectrum;
   try {
-    const stats = fs.statSync(filePath);
-    if (!stats || stats.size < 500) {
-      return {
-        is_plant: false,
-        error: "Uploaded image file is empty or corrupted. Please upload a clear photo of the plant leaf."
-      };
-    }
-
-    // Match crop hint to knowledge base
-    const hintLower = (cropHint || '').toLowerCase();
-    let templateKey = 'tomato_early_blight';
-
-    if (hintLower.includes('potato')) {
-      templateKey = 'potato_late_blight';
-    } else if (hintLower.includes('corn') || hintLower.includes('maize')) {
-      templateKey = 'corn_common_rust';
-    } else if (hintLower.includes('rice') || hintLower.includes('paddy')) {
-      templateKey = 'rice_leaf_blast';
-    } else if (hintLower.includes('cotton')) {
-      templateKey = 'cotton_bacterial_blight';
-    } else {
-      templateKey = 'tomato_early_blight';
-    }
-
-    const t = FALLBACK_DISEASE_DB[templateKey];
-    return {
-      is_plant: true,
-      crop: t.crop,
-      diseaseName: t.diseaseName,
-      pathogen: t.pathogen,
-      isHealthy: t.isHealthy,
-      confidence: 93.8,
-      severity: t.severity,
-      metrics: {
-        greenTissuePercent: 71.4,
-        necroticLesionPercent: 16.8,
-        chlorosisPercent: 11.8
-      },
-      symptoms: t.symptoms,
-      causes: t.causes,
-      treatment: t.treatment,
-      diagnosisSource: 'AgriSense Autonomous Plant Pathologist Engine'
-    };
+    spectrum = await runPythonSpectralAnalysis({ filePath });
   } catch (err) {
+    console.error('[DiseaseDetection] Spectral CV error:', err.message);
     return {
       is_plant: false,
-      error: `Failed to analyze crop image: ${err.message}`
+      error: `Failed to inspect uploaded leaf image: ${err.message}`
     };
   }
+
+  if (!spectrum || spectrum.is_plant === false) {
+    return {
+      is_plant: false,
+      error: spectrum?.error || 'The uploaded photograph does not appear to be a clear plant leaf or foliage specimen.'
+    };
+  }
+
+  // 2. Direct Gemini Vision Diagnosis (gemini-2.5-flash)
+  const hardCropConstraint = isSpecificCrop ? rawHint : null;
+  const prompt = `
+You are an expert Senior Plant Pathologist, Horticulturist, and Agricultural Diagnostician.
+Analyze the uploaded photograph directly and carefully.
+
+CROP HINT / CONSTRAINT:
+${
+  hardCropConstraint
+    ? `MANDATORY CROP SPECIES CONSTRAINT: The user explicitly selected "${hardCropConstraint}". Diagnose ONLY diseases, pests, or healthy condition specific to "${hardCropConstraint}". Set plant_species to "${hardCropConstraint}".`
+    : `AUTO-DETECT MODE: Identify the exact plant or crop species visible in the photo from its leaf morphology, venation, serrated/lobed margins, and lesions (including agricultural crops, spices like Chilli/Pepper, ornamentals, or trees like Maple/Oak). If healthy, set disease_name to "Healthy Leaf".`
+}
+
+OPENCV SEGMENTED LEAF FOREGROUND TELEMETRY (Background Excluded):
+- Necrotic Lesions / Dead Area (dark borders + gray/tan centers): ${spectrum.necrotic_lesion_percent}%
+- Chlorosis / Yellowing: ${spectrum.chlorosis_percent}%
+- Total Damaged Leaf Area: ${spectrum.damaged_percent}%
+- Expected Synchronized Severity Band: ${spectrum.severity}
+
+STRICT INSTRUCTIONS:
+1. Validate whether this photograph shows a plant leaf/foliage (set is_plant = false with rejection_reason if it is an invoice, face, object, blurry empty scene, etc.).
+2. Populate "title" strictly as "<Plant Species> - <Disease Name>".
+3. Populate "observable_symptoms" by describing ONLY the exact visual spots, lesions, borders, colors, textures, powdery coatings, holes, or yellowing visibly present in THIS uploaded image. Never paste textbook descriptions that contradict what is visible in the photo.
+4. Set "severity" strictly from ["Healthy", "Mild Infection", "Moderate Infection", "Severe Infection"], aligned with the ${spectrum.damaged_percent}% damaged leaf area (<10% Mild Infection, 10-30% Moderate Infection, >30% Severe Infection; "Healthy" only if truly healthy with <10% damage).
+5. In "favorable_conditions", include exact environmental conditions and temperature ranges formatted cleanly with UTF-8 degree symbol "°C" (e.g., "21-32°C"), never bare "C".
+6. Provide actionable Indian/global agronomic guidance in "treatment_protocol":
+   - organic_remedies
+   - chemical_treatment (active ingredient + dosage per liter of water; if healthy say "No chemical intervention required.")
+   - preventive_practices
+`;
+
+  if (typeof _geminiOverride === 'function') {
+    const parsed = await _geminiOverride({ prompt, filePath, mimeType });
+    if (parsed.is_plant === false) {
+      return {
+        is_plant: false,
+        error: parsed.rejection_reason || 'The uploaded photograph does not appear to be a plant leaf.'
+      };
+    }
+    return formatGeminiDiagnosis({ parsed, spectrum, hardCropConstraint });
+  }
+
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    return {
+      is_plant: true,
+      configurationError: true,
+      error:
+        'GEMINI_API_KEY is not configured in server/.env. Please add a valid Google Gemini API key to enable direct Gemini Vision (gemini-2.5-flash) plant disease diagnosis.',
+      spectrum
+    };
+  }
+
+  const fileBuffer = fs.readFileSync(filePath);
+  const imagePart = {
+    inlineData: {
+      data: fileBuffer.toString('base64'),
+      mimeType: mimeType || 'image/jpeg'
+    }
+  };
+
+  const visionModels = [
+    process.env.GEMINI_VISION_MODEL,
+    'gemini-3.5-flash',
+    'gemini-3.5-flash-lite',
+    'gemini-flash-latest',
+    'gemini-2.5-pro',
+    'gemini-2.5-flash'
+  ].filter(Boolean);
+
+  let lastError = null;
+  for (const modelName of visionModels) {
+    try {
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({
+        model: modelName,
+        generationConfig: {
+          responseMimeType: 'application/json',
+          responseSchema: GEMINI_DISEASE_SCHEMA
+        }
+      });
+
+      const response = await model.generateContent([prompt, imagePart]);
+      const parsed = JSON.parse(response.response.text());
+
+      if (parsed.is_plant === false) {
+        return {
+          is_plant: false,
+          error:
+            parsed.rejection_reason ||
+            'The uploaded photograph does not appear to be an agricultural plant leaf or botanical foliage specimen.'
+        };
+      }
+
+      return formatGeminiDiagnosis({ parsed, spectrum, hardCropConstraint });
+    } catch (err) {
+      lastError = err;
+      console.warn(`[DiseaseDetection] Gemini model ${modelName} failed, trying next available model:`, err.message);
+    }
+  }
+
+  console.error('[DiseaseDetection] All Gemini Vision models failed:', lastError?.message);
+  return {
+    is_plant: true,
+    configurationError: true,
+    error: `Gemini Vision diagnosis failed: ${lastError?.message || 'Unknown API error'}`
+  };
 };

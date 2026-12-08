@@ -3,7 +3,7 @@ import { useParams, useNavigate, Link } from 'react-router-dom';
 import { SmartFarmingLayout } from '../components/layout/SmartFarmingLayout.jsx';
 import { getHistoryDetail } from '../services/analysisService.js';
 import { useLanguage } from '../context/LanguageContext.jsx';
-import { ArrowLeft, Clock, MapPin, FileText, Sprout, DollarSign, Droplets, Loader2, Sparkles } from 'lucide-react';
+import { ArrowLeft, Clock, MapPin, FileText, Sprout, DollarSign, Loader2, Sparkles } from 'lucide-react';
 
 export const HistoryDetailPage = () => {
   const { id } = useParams();
@@ -142,23 +142,6 @@ export const HistoryDetailPage = () => {
             </div>
           )}
         </div>
-
-        {/* Section 3: Irrigation */}
-        {record.irrigation && (
-          <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm space-y-3">
-            <h3 className="text-sm font-bold text-slate-900 uppercase tracking-wider flex items-center gap-2">
-              <Droplets className="w-4 h-4 text-cyan-600" />
-              <span>{t('irrigation_title')}</span>
-            </h3>
-            <div className="p-4 rounded-2xl bg-cyan-50 border border-cyan-100 text-xs space-y-1">
-              <span className="font-bold text-slate-900 block">
-                {lang === 'kn' ? 'ಅಗತ್ಯತೆ:' : 'Requirement:'} {record.irrigation.waterRequirement}
-              </span>
-              <p className="text-slate-700">{record.irrigation.recommendation}</p>
-              <p className="text-slate-500 italic text-[11px]">{record.irrigation.reasoning}</p>
-            </div>
-          </div>
-        )}
 
       </div>
     </SmartFarmingLayout>

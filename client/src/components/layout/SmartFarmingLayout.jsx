@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useLanguage } from '../../context/LanguageContext.jsx';
 import {
   LayoutDashboard, FileText, Sprout, CloudSun, TrendingUp, DollarSign,
-  Droplets, History, User, Settings, ArrowLeft, Menu, X, LogOut, Globe, Bug
+  History, User, Settings, ArrowLeft, Menu, X, LogOut, Globe, Bug
 } from 'lucide-react';
 
 export const SmartFarmingLayout = ({ children }) => {
@@ -21,7 +21,6 @@ export const SmartFarmingLayout = ({ children }) => {
     { name: t('nav_weather'), path: '/weather', icon: CloudSun },
     { name: t('nav_market'), path: '/market', icon: TrendingUp },
     { name: t('nav_profit'), path: '/profit', icon: DollarSign },
-    { name: t('nav_irrigation'), path: '/irrigation', icon: Droplets },
     { name: t('nav_history'), path: '/history', icon: History },
     { name: t('nav_profile'), path: '/profile', icon: User },
     { name: t('nav_settings'), path: '/settings', icon: Settings },

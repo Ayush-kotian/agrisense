@@ -15,7 +15,6 @@ import { XAIExplanationPage } from './pages/XAIExplanationPage.jsx';
 import { WeatherPage } from './pages/WeatherPage.jsx';
 import { MarketAnalysisPage } from './pages/MarketAnalysisPage.jsx';
 import { ProfitAnalysisPage } from './pages/ProfitAnalysisPage.jsx';
-import { IrrigationPage } from './pages/IrrigationPage.jsx';
 import { HistoryPage } from './pages/HistoryPage.jsx';
 import { HistoryDetailPage } from './pages/HistoryDetailPage.jsx';
 import { ProfilePage } from './pages/ProfilePage.jsx';
@@ -95,11 +94,6 @@ export default function App() {
         <Route path="/profit" element={
           <ProtectedRoute>
             <ProfitAnalysisPage />
-          </ProtectedRoute>
-        } />
-        <Route path="/irrigation" element={
-          <ProtectedRoute>
-            <IrrigationPage />
           </ProtectedRoute>
         } />
         <Route path="/history" element={

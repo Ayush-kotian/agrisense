@@ -31,9 +31,10 @@ export const SoilUploadPage = () => {
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
       const selected = e.target.files[0];
-      const validTypes = ['image/jpeg', 'image/png', 'image/jpg', 'application/pdf'];
-      if (!validTypes.includes(selected.type)) {
-        setError(lang === 'kn' ? 'ಅಮಾನ್ಯ ಫೈಲ್ ಮಾದರಿ. ದಯವಿಟ್ಟು PDF, PNG ಅಥವಾ JPG ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.' : 'Invalid file type. Please upload a PDF, PNG, or JPG document.');
+      const validTypes = ['image/jpeg', 'image/png', 'image/jpg', 'image/webp', 'image/bmp', 'image/tiff', 'application/pdf'];
+      const validExt = /\.(jpg|jpeg|png|webp|bmp|tif|tiff|pdf)$/i.test(selected.name || '');
+      if (!validTypes.includes((selected.type || '').toLowerCase()) && !validExt) {
+        setError(lang === 'kn' ? 'ಅಮಾನ್ಯ ಫೈಲ್ ಮಾದರಿ. ದಯವಿಟ್ಟು PDF, PNG, JPG ಅಥವಾ WEBP ಅಪ್‌ಲೋಡ್ ಮಾಡಿ.' : 'Invalid file type. Please upload a PDF, PNG, JPG, or WEBP document.');
         setFile(null);
         return;
       }
@@ -142,7 +143,7 @@ export const SoilUploadPage = () => {
             <div className="border-2 border-dashed border-slate-300 hover:border-farm-500 rounded-3xl p-8 sm:p-12 text-center transition-colors bg-slate-50 hover:bg-farm-50/40 relative">
               <input
                 type="file"
-                accept=".jpg,.jpeg,.png,.pdf"
+                accept=".jpg,.jpeg,.png,.webp,.pdf"
                 onChange={handleFileChange}
                 disabled={loading}
                 className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
